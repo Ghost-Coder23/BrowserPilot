@@ -7,3 +7,4 @@ dj-database-url>=2.3,<3
 gunicorn>=23,<24
 python-dotenv>=1.0,<2
 playwright>=1.50,<2
+cryptography>=44,<47
