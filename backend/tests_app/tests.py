@@ -63,10 +63,11 @@ class TestAuthoringApiTests(TestCase):
             workspace=other_workspace, name="Other project",
             application_url="https://other.example.com", created_by=self.owner
         )
-        response = self.client.post(self.url, {
-            "title": "Cross tenant", "project": str(other_project.id), "draft_spec": VALID_SPEC,
+        other_project_url = f"/api/v1/workspaces/{self.workspace.id}/projects/{other_project.id}/tests/"
+        response = self.client.post(other_project_url, {
+            "title": "Cross tenant", "draft_spec": VALID_SPEC,
         }, format="json")
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 404)
 
     def test_non_member_cannot_list_tests(self):
         self.client.force_authenticate(self.other)
