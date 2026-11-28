@@ -35,8 +35,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       upstream = await send(access);
     }
   }
-  const body = await upstream.text();
-  const response = new NextResponse(body, { status: upstream.status, headers: { "Content-Type": upstream.headers.get("content-type") || "application/json" } });
+  const contentType = upstream.headers.get("content-type") || "application/json";
+  const body = contentType.startsWith("image/") ? await upstream.arrayBuffer() : await upstream.text();
+  const response = new NextResponse(body, { status: upstream.status, headers: { "Content-Type": contentType } });
   if (rotated) {
     const secure = process.env.NODE_ENV === "production";
     response.cookies.set(ACCESS_COOKIE, rotated.access, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 15 * 60 });
