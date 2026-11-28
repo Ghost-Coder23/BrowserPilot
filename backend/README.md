@@ -66,7 +66,7 @@ Run `python manage.py run_browser_worker` as a separate process. It polls queued
 - `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/plan/` — generate a validated plan using supplied or automatically observed page context.
 - `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/execute/` — validate and queue a one-time task.
 
-The observer starts a fresh unauthenticated session. It does not reuse user browser cookies or retrieve credentials. See [AI execution documentation](../docs/ai-execution.md).
+The observer starts a fresh isolated session. The worker can fill login forms with environment-scoped vault credentials, but it does not reuse existing browser cookies or profiles. See [AI execution documentation](../docs/ai-execution.md).
 
 
 ## Environment credential vault
