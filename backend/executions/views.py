@@ -1,0 +1,87 @@
+from pathlib import Path
+
+from django.conf import settings
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, permissions, status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from projects.models import Project
+from workspaces.models import Workspace
+from workspaces.permissions import IsWorkspaceMember
+from tests_app.models import TestCase, TestVersion
+from .models import ExecutionRun
+from .permissions import CanRequestExecution
+from .serializers import ExecutionRunSerializer
+
+
+class WorkspaceExecutionMixin:
+    permission_classes = [permissions.IsAuthenticated, IsWorkspaceMember, CanRequestExecution]
+
+    def get_workspace(self):
+        return get_object_or_404(
+            Workspace.objects.filter(memberships__user=self.request.user).distinct(),
+            pk=self.kwargs["workspace_id"],
+        )
+
+    def get_project(self):
+        return get_object_or_404(Project.objects.filter(workspace=self.get_workspace()), pk=self.kwargs["project_id"])
+
+
+class ExecutionRunListCreateView(WorkspaceExecutionMixin, generics.ListCreateAPIView):
+    serializer_class = ExecutionRunSerializer
+
+    def get_queryset(self):
+        return ExecutionRun.objects.filter(
+            workspace=self.get_workspace(), project=self.get_project()
+        ).select_related("project", "test_case", "test_version", "requested_by")
+
+    def create(self, request, *args, **kwargs):
+        version_id = request.data.get("test_version")
+        if not version_id:
+            raise ValidationError({"test_version": "Choose a published test version to execute."})
+        version = get_object_or_404(
+            TestVersion.objects.select_related("test_case"),
+            pk=version_id,
+            test_case__workspace=self.get_workspace(),
+            test_case__project=self.get_project(),
+        )
+        if version.test_case.status == TestCase.Status.ARCHIVED:
+            raise ValidationError("Archived tests cannot be executed.")
+        run = ExecutionRun.objects.create(
+            workspace=self.get_workspace(),
+            project=self.get_project(),
+            test_case=version.test_case,
+            test_version=version,
+            requested_by=request.user,
+        )
+        return Response(self.get_serializer(run).data, status=status.HTTP_201_CREATED)
+
+
+class ExecutionRunDetailView(WorkspaceExecutionMixin, generics.RetrieveAPIView):
+    serializer_class = ExecutionRunSerializer
+    lookup_url_kwarg = "run_id"
+
+    def get_queryset(self):
+        return ExecutionRun.objects.filter(
+            workspace=self.get_workspace(), project=self.get_project()
+        ).select_related("project", "test_case", "test_version", "requested_by")
+
+
+class ExecutionArtifactView(WorkspaceExecutionMixin, APIView):
+    def get(self, request, workspace_id, project_id, run_id, filename):
+        run = get_object_or_404(
+            ExecutionRun.objects.filter(
+                workspace=self.get_workspace(), project=self.get_project()
+            ),
+            pk=run_id,
+        )
+        allowed = set(run.result.get("artifact_names", []))
+        if filename not in allowed or Path(filename).name != filename:
+            raise Http404
+        artifact_path = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id) / filename
+        if not artifact_path.is_file():
+            raise Http404
+        return FileResponse(artifact_path.open("rb"), content_type="image/png", filename=filename)
