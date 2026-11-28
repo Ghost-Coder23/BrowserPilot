@@ -89,16 +89,20 @@ def authenticate_page(page, credentials, timeout_ms=8000):
     username_alias = next((key for key in credentials if key in {"username", "login", "email"} or key.endswith(("_username", "_login", "_email"))), None)
     password_input = page.locator('input[type="password"]:visible').first
     aliases_used = []
-    if not password_alias or not password_input.count():
+    if not password_alias or not username_alias or not password_input.count():
+        return aliases_used
+    page_hint = (page.title() + " " + page.locator("body").inner_text(timeout=3000)[:2000]).lower()
+    if not re.search(r"\\b(log[\\s-]?in|sign[\\s-]?in|login)\\b", page_hint):
         return aliases_used
     username_input = page.locator(
         'input[type="email"]:visible, input[autocomplete="username"]:visible, '
         'input[name*="login" i]:visible, input[name*="user" i]:visible, '
         'input[type="text"]:visible'
     ).first
-    if username_alias and username_input.count():
-        username_input.fill(credentials[username_alias], timeout=timeout_ms)
-        aliases_used.append(username_alias)
+    if not username_input.count():
+        return aliases_used
+    username_input.fill(credentials[username_alias], timeout=timeout_ms)
+    aliases_used.append(username_alias)
     password_input.fill(credentials[password_alias], timeout=timeout_ms)
     aliases_used.append(password_alias)
     form = password_input.locator("xpath=ancestor::form[1]")
