@@ -6,8 +6,8 @@ from rest_framework import serializers
 from tests_app.spec import validate_test_spec
 
 
-MEDIUM_RISK = re.compile(r"\\b(confirm|approve|validate|post|submit|finali[sz]e)\\b", re.IGNORECASE)
-HIGH_RISK = re.compile(r"\\b(pay|payment|refund|delete|remove|cancel|send|email|transfer|withdraw)\\b", re.IGNORECASE)
+MEDIUM_RISK = re.compile(r"\b(confirm|approve|validate|post|submit|finali[sz]e)\b", re.IGNORECASE)
+HIGH_RISK = re.compile(r"\b(pay|payment|refund|delete|remove|cancel|send|email|transfer|withdraw)\b", re.IGNORECASE)
 
 
 def classify_sensitive_steps(steps):
@@ -48,7 +48,7 @@ def trusted_execution_check(instruction, sensitive_steps, environment):
             return False, "A high-impact action requires an explicit workspace authorization grant."
         verb = item["action_label"] if "action_label" in item else None
         if item["risk"] == "medium":
-            labels = re.compile(r"\\b(confirm|approve|validate|post|submit|finali[sz]e)\\b", re.IGNORECASE)
+            labels = re.compile(r"\b(confirm|approve|validate|post|submit|finali[sz]e)\b", re.IGNORECASE)
             if not labels.search(instruction):
                 return False, "The instruction did not explicitly request this business-commit action."
     return True, ""
