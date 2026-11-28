@@ -32,7 +32,6 @@ INSTALLED_APPS = [
     "tests_app",
     "executions",
 ]
-MIGRATION_MODULES = {"browser_tests": "tests_app.migrations"}
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
