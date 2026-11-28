@@ -749,7 +749,7 @@ function Dashboard() {
             </div>
 
             <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
+</>) : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
 
           </div>
         </section>
