@@ -65,7 +65,7 @@ class Command(BaseCommand):
                 match.group(1)
                 for step in run.test_version.spec.get("steps", [])
                 if step.get("action") == "fill" and isinstance(step.get("value"), str)
-                for match in [re.fullmatch(r"\\{\\{secret:([a-z][a-z0-9_]{1,63})\\}\\}", step["value"])]
+                for match in [re.fullmatch(r"\{\{secret:([a-z][a-z0-9_]{1,63})\}\}", step["value"])]
                 if match
             }
             if environment and required_aliases:
