@@ -45,4 +45,4 @@ jobs:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
       - name: Run real Chromium integration tests
         working-directory: .
-        run: python -m unittest engine.test_browser_integration engine.test_recorder_integration
+        run: python -m unittest engine.test_browser_integration engine.test_recorder_integration engine.test_observer_integration
