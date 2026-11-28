@@ -391,6 +391,16 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       }).catch(err => { if (!cancelled) setError(err.message || "Could not load credentials."); });
     return () => { cancelled = true; };
   }, [workspaceId, projectId, environmentId]);
+  const deleteSecret = async (secretId: string) => {
+    if (!projectId || !environmentId) return;
+    setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/${environmentId}/secrets/${secretId}/`, {method:"DELETE"});
+      if (!response.ok) throw new Error("Could not delete credential.");
+      setSecretAliases(items => items.filter(item => item.id !== secretId));
+      setNotice("Credential deleted from this environment.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not delete credential."); }
+  };
   const saveSecret = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!projectId || !environmentId || !secretName.trim() || !secretValue) return;
@@ -529,7 +539,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
         <input required type="password" autoComplete="new-password" value={secretValue} onChange={e=>setSecretValue(e.target.value)} placeholder="Credential value (hidden)" className="min-w-0 rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/>
         <button disabled={savingSecret || !environmentId} className="rounded-lg bg-indigo-400/15 px-4 py-3 text-xs font-semibold text-indigo-200 disabled:opacity-50">{savingSecret?"Saving…":"Save credential"}</button>
       </form>
-      <div className="mt-4 flex flex-wrap items-center gap-2"><span className="text-[10px] text-slate-500">Available aliases:</span>{secretAliases.length ? secretAliases.map(item=><span key={item.id} className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-slate-300">{item.name}</span>) : <span className="text-[10px] text-slate-600">No credentials saved for this environment.</span>}</div>
+      <div className="mt-4 flex flex-wrap items-center gap-2"><span className="text-[10px] text-slate-500">Available aliases:</span>{secretAliases.length ? secretAliases.map(item=><span key={item.id} className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-slate-300">{item.name}<button type="button" onClick={()=>void deleteSecret(item.id)} aria-label={`Delete ${item.name}`} className="text-slate-600 transition hover:text-rose-300">×</button></span>) : <span className="text-[10px] text-slate-600">No credentials saved for this environment.</span>}</div>
       <p className="mt-3 text-[10px] leading-relaxed text-slate-600">Use an alias in your instruction, for example “sign in using odoo_username and odoo_password”. BrowserPilot inserts {"{{secret:alias}}"} placeholders into fill actions. Never paste passwords into the instruction or AI chat.</p>
     </section>
     {observedPage && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-[10px] text-emerald-200"><CheckCircle2 size={14}/><span className="font-semibold">{observedPage.title || "Application inspected"}</span><span className="text-slate-500">{observedPage.control_count} visible controls</span><span className="ml-auto max-w-full truncate text-slate-500">{observedPage.url}</span></div>}
