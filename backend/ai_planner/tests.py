@@ -240,6 +240,9 @@ class AIPlanSchemaTests(TestCase):
         allowed, reason = trusted_execution_check("Open Purchases and inspect suppliers", sensitive, "staging")
         self.assertFalse(allowed)
         self.assertIn("explicitly request", reason)
+        save_step = [{"step_id": "save-order", "risk": "medium", "trigger": "save"}]
+        allowed, reason = trusted_execution_check("Create a new purchase order", save_step, "staging")
+        self.assertTrue(allowed)
 
     def test_trusted_policy_blocks_unrequested_confirm(self):
         sensitive = [{"step_id": "confirm", "risk": "medium"}]
