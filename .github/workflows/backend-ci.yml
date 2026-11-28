@@ -11,6 +11,7 @@ on:
     branches: [develop, main]
     paths:
       - "backend/**"
+      - "engine/**"
       - ".github/workflows/backend-ci.yml"
 
 jobs:
@@ -28,6 +29,8 @@ jobs:
           cache-dependency-path: backend/requirements.txt
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Install Chromium for real-browser integration tests
+        run: python -m playwright install --with-deps chromium
       - name: Django system checks
         run: python manage.py check
         env:
@@ -36,7 +39,9 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
-      - name: Run tests
+      - name: Run backend tests
         run: python manage.py test workspaces projects tests_app executions engine
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
+      - name: Run real Chromium integration test
+        run: python -m unittest engine.test_browser_integration
