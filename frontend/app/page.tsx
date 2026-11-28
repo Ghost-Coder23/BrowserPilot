@@ -404,7 +404,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
     finally {setSaving(false);}
   };
   const generate = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); setError(""); setNotice(""); setPlan(null); setLoading(true);
+    event.preventDefault(); setError(""); setNotice(""); setPlan(null); setLatestRun(null); setLoading(true);
     try {
       const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/plan/`, {
         method:"POST", headers:{"Content-Type":"application/json"},
@@ -413,6 +413,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data === "object" ? (data.detail || JSON.stringify(data)) : "AI planning failed.");
       setPlan(data);
+      if (data.observed_page) setObservedPage(data.observed_page);
     } catch(err) { setError(err instanceof Error ? err.message : "AI planning failed."); }
     finally { setLoading(false); }
   };
