@@ -2,8 +2,9 @@ import ipaddress
 import re
 from urllib.parse import urlsplit
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
+from rest_framework.exceptions import ValidationError
 
 _url_validator = URLValidator(schemes=["http", "https"])
 _hostname_label = re.compile(r"^(?!-)[a-zA-Z0-9-]{1,63}(?<!-)$")
@@ -14,7 +15,7 @@ def validate_target_url(value):
     try:
         _url_validator(value)
         parsed = urlsplit(value)
-    except (ValidationError, ValueError):
+    except (DjangoValidationError, ValueError):
         raise ValidationError("Enter a valid HTTP or HTTPS application URL.")
     if parsed.username or parsed.password:
         raise ValidationError("Application URLs must not contain embedded credentials.")
