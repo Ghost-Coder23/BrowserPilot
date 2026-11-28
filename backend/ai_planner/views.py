@@ -165,7 +165,7 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
             return Response({"detail": "There are no browser actions to execute."}, status=400)
 
         allowed, reason = trusted_execution_check(
-            instruction, validated["sensitive_steps"], ("production" if "prod" in environment.name.lower() else project.environment)
+            instruction, validated["sensitive_steps"], environment.environment_type
         )
         if not allowed:
             return Response({
