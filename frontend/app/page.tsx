@@ -182,6 +182,20 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
     finally { setSaving(false); }
   };
 
+  const archiveTest = async () => {
+    if (!selected) return;
+    setError(""); setNotice(""); setSaving(true);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/${selected.id}/archive/`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data));
+      setSelected(data);
+      setNotice("Test archived. Its published versions have been retained.");
+      await loadTests(projectId);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not archive this test."); }
+    finally { setSaving(false); }
+  };
+
   const addNavigateStep = () => {
     try {
       const parsed = JSON.parse(specText);
@@ -237,7 +251,7 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-medium text-slate-400">Structured steps · JSON</span><div className="flex gap-2"><button type="button" onClick={addNavigateStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Navigate</button><button type="button" onClick={addClickStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Click</button></div></div>
             <textarea spellCheck={false} value={specText} onChange={e=>setSpecText(e.target.value)} rows={15} className="w-full resize-y rounded-xl border border-white/10 bg-[#070c14] p-4 font-mono text-[11px] leading-relaxed text-indigo-100 outline-none focus:border-indigo-400/40" />
             <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-[10px] leading-relaxed text-slate-500">Supported actions include navigate, click, fill, select, check, uncheck, hover, press, scroll, wait, assertions and screenshot. Arbitrary JavaScript is not accepted. Browser execution is not connected yet.</div>
-            <div className="flex flex-wrap justify-between gap-2 pt-1"><button type="button" onClick={()=>{setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-400">Close</button><div className="flex flex-wrap gap-2">{!creating && <button type="button" disabled={saving} onClick={()=>void publish()} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 disabled:opacity-50">Publish version</button>}<button disabled={saving} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving…" : creating ? "Create draft" : "Save draft"}</button></div></div>
+            <div className="flex flex-wrap justify-between gap-2 pt-1"><button type="button" onClick={()=>{setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-400">Close</button><div className="flex flex-wrap gap-2">{!creating && selected?.status !== "archived" && <><button type="button" disabled={saving} onClick={()=>void archiveTest()} className="rounded-lg border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2.5 text-xs text-rose-300 disabled:opacity-50">Archive</button><button type="button" disabled={saving} onClick={()=>void publish()} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 disabled:opacity-50">Publish version</button></>}<button disabled={saving || (!creating && selected?.status === "archived")} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving…" : creating ? "Create draft" : "Save draft"}</button></div></div>
           </form>}
       </div>
     </div>}
