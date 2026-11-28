@@ -1,3 +1,4 @@
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -60,10 +61,17 @@ class Command(BaseCommand):
         secrets = {}
         try:
             # Decrypt only inside the worker process and only for this run's environment.
-            if environment:
+            required_aliases = {
+                match.group(1)
+                for step in run.test_version.spec.get("steps", [])
+                if step.get("action") == "fill" and isinstance(step.get("value"), str)
+                for match in [re.fullmatch(r"\\{\\{secret:([a-z][a-z0-9_]{1,63})\\}\\}", step["value"])]
+                if match
+            }
+            if environment and required_aliases:
                 secrets = {
                     item.name: decrypt_secret(item.encrypted_value)
-                    for item in ProjectSecret.objects.filter(environment=environment)
+                    for item in ProjectSecret.objects.filter(environment=environment, name__in=required_aliases)
                 }
             result = execute_test(
                 spec=run.test_version.spec,
