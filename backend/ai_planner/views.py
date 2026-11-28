@@ -46,7 +46,8 @@ class AIPlanView(APIView):
             "summary": validated["summary"],
             "spec": validated["spec"],
             "sensitive_steps": sensitive,
-            "automatic_execution_allowed": ready and not sensitive,
+            "eligible_for_trusted_execution": ready and not sensitive,
+            "execution_available": False,
             "message": (
                 "Plan generated. Review it before execution."
                 if ready else "More information is required before this plan can be executed."
