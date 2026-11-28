@@ -3,7 +3,7 @@ import uuid
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,6 +11,7 @@ from engine.observer import ObservationError, observe_page
 from executions.models import ExecutionRun
 from projects.models import Project
 from tests_app.models import TestCase, TestVersion
+from tests_app.spec import validate_test_spec
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
 from tests_app.permissions import CanManageTests
@@ -121,12 +122,17 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
         serializer = ExecuteTaskSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         project = self.get_project(workspace_id, project_id, request)
+        if project.status != Project.Status.ACTIVE:
+            return Response({"detail": "Only active projects can run AI browser tasks."}, status=status.HTTP_409_CONFLICT)
         instruction = serializer.validated_data["instruction"]
+        submitted_spec = serializer.validated_data["spec"]
+        if not isinstance(submitted_spec, dict) or set(submitted_spec) != {"schema_version", "steps"}:
+            raise ValidationError({"spec": "A valid Test Spec v1 object is required."})
+        submitted_spec = validate_test_spec(submitted_spec)
         validated = validate_plan({
             "summary": serializer.validated_data["summary"],
             "questions": [],
-            "steps": serializer.validated_data["spec"].get("steps", [])
-                if isinstance(serializer.validated_data["spec"], dict) else None,
+            "steps": submitted_spec["steps"],
         }, project)
         if not validated["spec"]["steps"]:
             return Response({"detail": "There are no browser actions to execute."}, status=400)
