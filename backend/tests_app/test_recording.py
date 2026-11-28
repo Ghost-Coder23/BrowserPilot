@@ -24,12 +24,13 @@ class RecordingImportTests(TestCase):
     def test_import_creates_editable_draft(self):
         response = self.client.post(self.url, {"title": "Recorded login", "events": [
             {"action": "navigate", "url": "https://erp.example.com/login"},
-            {"action": "fill", "locator": {"strategy": "label", "value": "Username"}, "value": "{{REPLACE_ME}}"},
+            {"action": "fill", "locator": {"strategy": "label", "value": "Username"}, "value": "sensitive-entered-value"},
             {"action": "click", "locator": {"strategy": "role", "value": "button", "name": "Sign in"}},
         ]}, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["status"], "draft")
         self.assertEqual(len(response.data["draft_spec"]["steps"]), 3)
+        self.assertEqual(response.data["draft_spec"]["steps"][1]["value"], "{{REPLACE_ME}}")
         self.assertEqual(BrowserTestCase.objects.count(), 1)
 
     def test_import_rejects_external_navigation(self):
