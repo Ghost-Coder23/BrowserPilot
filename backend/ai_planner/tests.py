@@ -66,7 +66,7 @@ class AIPlanSchemaTests(TestCase):
         client.force_authenticate(self.user)
         response = client.post(
             f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
-            {"instruction": "Open Purchases and confirm a purchase order", "mode": "task"},
+            {"instruction": "Open Purchases and confirm a purchase order", "mode": "task", "page_context": "Observed page controls: Purchases link, Confirm Order button"},
             format="json",
         )
         self.assertEqual(response.status_code, 200)
