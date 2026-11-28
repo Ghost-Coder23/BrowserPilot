@@ -322,7 +322,8 @@ type AIPlan = {
   summary: string;
   spec: { schema_version: number; steps: Array<Record<string, any>> };
   sensitive_steps: Array<{step_id:string;index:number;action:string;reason:string}>;
-  automatic_execution_allowed: boolean;
+  eligible_for_trusted_execution: boolean;
+  execution_available: boolean;
   message: string;
 };
 
