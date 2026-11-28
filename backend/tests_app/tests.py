@@ -60,6 +60,11 @@ class TestAuthoringApiTests(TestCase):
         self.assertEqual(republished.status_code, 201)
         self.assertEqual(republished.data["number"], 2)
         self.assertEqual(republished.data["title"], "Updated login workflow")
+        archived = self.client.post(f"{self.url}{test_id}/archive/")
+        self.assertEqual(archived.status_code, 200)
+        self.assertEqual(archived.data["status"], "archived")
+        blocked_edit = self.client.patch(f"{self.url}{test_id}/", {"title": "Cannot edit"}, format="json")
+        self.assertEqual(blocked_edit.status_code, 400)
 
     def test_rejects_unsupported_action(self):
         bad = {"schema_version": 1, "steps": [{"id": "bad", "action": "run_javascript"}]}
