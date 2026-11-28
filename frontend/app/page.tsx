@@ -67,6 +67,8 @@ type ExecutionRecord = {
 function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
   const [projects, setProjects] = useState<AuthoringProject[]>([]);
   const [projectId, setProjectId] = useState("");
+  const [environments, setEnvironments] = useState<Array<{id:string;name:string;is_default:boolean}>>([]);
+  const [environmentId, setEnvironmentId] = useState("");
   const [tests, setTests] = useState<AuthoringTest[]>([]);
   const [selected, setSelected] = useState<AuthoringTest | null>(null);
   const [title, setTitle] = useState("");
@@ -120,6 +122,22 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [workspaceId]);
+
+  useEffect(() => {
+    if (!projectId) { setEnvironments([]); setEnvironmentId(""); return; }
+    let cancelled = false;
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load environments.");
+        const items = Array.isArray(data) ? data : (data.results || []);
+        if (!cancelled) {
+          setEnvironments(items);
+          setEnvironmentId(current => current && items.some((item:any)=>item.id===current) ? current : (items.find((item:any)=>item.is_default)?.id || items[0]?.id || ""));
+        }
+      }).catch(err => { if (!cancelled) setError(err.message || "Could not load environments."); });
+    return () => { cancelled = true; };
+  }, [workspaceId, projectId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -220,7 +238,7 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
     try {
       const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ test_version: selected.current_version_id }),
+        body: JSON.stringify({ test_version: selected.current_version_id, environment_id: environmentId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data === "object" ? JSON.stringify(data) : "Could not queue execution.");
@@ -268,6 +286,9 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <select value={projectId} onChange={e => { setProjectId(e.target.value); setSelected(null); setCreating(false); }} className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-xs text-slate-200 outline-none">
           {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select>
+        <select value={environmentId} onChange={e=>setEnvironmentId(e.target.value)} aria-label="Execution environment" className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-xs text-slate-200 outline-none">
+          {environments.map(environment=><option key={environment.id} value={environment.id}>{environment.name}</option>)}
         </select>
         <button disabled={!projectId} onClick={() => { setSelected(null); setCreating(true); setTitle(""); setDescription(""); setSpecText('{"schema_version":1,"steps":[]}'); setError(""); setNotice(""); }} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40"><Plus size={14}/> New test</button>
       </div>
