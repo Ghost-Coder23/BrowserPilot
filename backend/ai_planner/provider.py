@@ -33,7 +33,7 @@ include the relevant UI click only if explicitly requested, so BrowserPilot can 
 Use timeout_ms between 100 and 120000. Output JSON only."""
 
 
-def generate_plan(instruction, project, page_context="", mode="task"):
+def generate_plan(instruction, project, page_context="", mode="task", project_url=None):
     api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise ProviderUnavailable(
@@ -51,7 +51,7 @@ def generate_plan(instruction, project, page_context="", mode="task"):
                 "instruction": instruction,
                 "mode": mode,
                 "project_name": project.name,
-                "project_url": project.application_url,
+                "project_url": project_url or project.application_url,
                 "environment": project.environment,
                 "page_context": page_context[:18000],
             })},
