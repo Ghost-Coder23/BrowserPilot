@@ -45,7 +45,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build
 docker compose --env-file .env -f infra/docker-compose.yml ps
 ```
 
-The frontend listens only on `127.0.0.1:3000`. Configure your existing Nginx/reverse proxy to forward the BrowserPilot domain to that address, enable HTTPS, and forward the original `Host` and `X-Forwarded-Proto: https` headers. Do not proxy public traffic directly to the API or database. The API is reachable by the frontend and worker only on the private Compose network.
+The frontend listens on `127.0.0.1:3000` for a host-based reverse proxy. Configure Nginx to forward the BrowserPilot domain to that address, enable HTTPS, and forward the original `Host` and `X-Forwarded-Proto: https` headers.\n\nIf your Nginx reverse proxy also runs in Docker, connect only that Nginx container to the dedicated frontend proxy network and use the Compose service name as the upstream:\n\n```bash\ndocker network connect browserpilot_proxy <your-nginx-container-name>\n```\n\nThen configure its upstream as `http://frontend:3000`. The `browserpilot_proxy` network is isolated and contains only the frontend; the API, worker and database are not attached to it. Do not proxy public traffic directly to the API or database. The API and worker communicate on the separate Compose network.
 
 After the API reports healthy, create the initial owner account:
 
