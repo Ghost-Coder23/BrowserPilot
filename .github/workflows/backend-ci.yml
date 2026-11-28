@@ -34,15 +34,18 @@ jobs:
       - name: Django system checks
         run: python manage.py check
         env:
-          DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-automated-tests-and-never-for-deployment-1234567890\n          BROWSERPILOT_VAULT_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+          DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-automated-tests-and-never-for-deployment-1234567890
+          BROWSERPILOT_VAULT_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
       - name: Check migration state
         run: python manage.py makemigrations --check --dry-run
         env:
-          DJANGO_SECRET_KEY: ci-only-not-a-secret
+          DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-automated-tests-and-never-for-deployment-1234567890
+          BROWSERPILOT_VAULT_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
       - name: Run backend tests
         run: python manage.py test workspaces projects tests_app executions engine ai_planner
         env:
-          DJANGO_SECRET_KEY: ci-only-not-a-secret
+          DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-automated-tests-and-never-for-deployment-1234567890
+          BROWSERPILOT_VAULT_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
       - name: Run real Chromium integration tests
         working-directory: .
         run: python -m unittest engine.test_browser_integration engine.test_recorder_integration engine.test_observer_integration
