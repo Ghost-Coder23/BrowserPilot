@@ -28,7 +28,7 @@ BrowserPilot is being built to turn plain-English instructions into real browser
 | Environment-scoped encrypted credential vault and authenticated login replay | Implemented |
 | Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
 | Customer local agent for private apps | Not yet implemented |
-| Live WebSocket streaming, distributed workers and retries | Planned |
+| Dockerfiles, PostgreSQL Compose stack and single-worker deployment guide | Added; clean VPS verification pending |\n| Live WebSocket streaming, distributed workers and retries | Planned |
 
 The observer uses a fresh isolated browser session. When it recognizes a login form and the selected environment has saved credentials, it signs in transiently to inspect the authenticated page. The execution worker repeats sign-in in its own fresh session before running the workflow. Existing browser profiles, MFA/SSO and local/private targets need later milestones.
 
@@ -43,7 +43,7 @@ The observer uses a fresh isolated browser session. When it recognizes a login f
 | Database | SQLite for local development; PostgreSQL supported |
 | Evidence | Local filesystem with authenticated artifact endpoints |
 
-Celery/Redis, Django Channels/WebSockets, S3 storage, smart multi-provider routing and local-agent deployment are architecture targets, not yet active runtime dependencies.
+Celery/Redis, Django Channels/WebSockets, S3 storage, smart multi-provider routing and local-agent deployment are architecture targets, not yet active runtime dependencies. Some dashboard areas still use illustrative prototype data.
 
 ## AI execution flow
 
@@ -67,18 +67,18 @@ The selected default is **trusted**: routine, validated workflows can run withou
 - Page observation never reads input values, passwords, hidden fields, cookies or browser storage; it can fill a recognizable login form with encrypted credentials held server-side.
 - The observer and worker decrypt credentials transiently in backend memory. The AI provider receives only alias names and sanitized page summaries, never credential values.
 - Visible page context is sent to the configured AI provider; use synthetic test data and avoid sensitive pages unless provider data-sharing is permitted.
-- Application-level DNS checks are not a substitute for container/VM network egress restrictions. Browser workers must be isolated from private/internal and metadata networks.
+- Application-level DNS checks are not a substitute for container/VM network egress restrictions. Before accepting arbitrary user-supplied targets, enforce host-level egress restrictions for browser workers. The Compose network is a deployment baseline, not a complete hostile-target sandbox.
 
 ## Setup and documentation
 
 - [Architecture](docs/architecture.md)
 - [AI execution workflow](docs/ai-execution.md)
 - [Live browser execution and security](docs/live-browser-execution.md)
-- [Browser worker guide](engine/README.md)
+- [Browser worker guide](engine/README.md)\n- [Single-VPS Docker deployment guide](docs/deployment.md)
 - [Backend setup](backend/README.md)
 - [Frontend setup](frontend/README.md)
 
-For local development, install the Python dependencies and Chromium, migrate the database, provision a Django user, run the Django API and Next.js frontend, and start `python manage.py run_browser_worker` in a separate backend process. The API also needs Chromium installed for the live observer endpoint.
+For local development, install the Python dependencies and Chromium, migrate the database, provision a Django user, run the Django API and Next.js frontend, and start `python manage.py run_browser_worker` in a separate backend process. The API also needs Chromium installed for the live observer endpoint. For a single-VPS pilot, use the Docker Compose setup in [deployment.md](docs/deployment.md). Container builds and Compose validation are now part of CI; a clean VPS deployment and real Odoo workflow have not yet been verified.
 
 ## Branch policy
 
