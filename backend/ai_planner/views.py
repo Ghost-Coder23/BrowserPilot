@@ -41,6 +41,9 @@ class AIProjectMixin:
         )
 
     def observe(self, project):
+        if project.status != Project.Status.ACTIVE:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError("Only active projects can be observed or planned.")
         allowed_hosts = set(project.allowed_domains.values_list("hostname", flat=True))
         if not allowed_hosts:
             from urllib.parse import urlsplit
