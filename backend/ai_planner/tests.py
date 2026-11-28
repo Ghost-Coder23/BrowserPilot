@@ -117,7 +117,7 @@ class AIPlanSchemaTests(TestCase):
         self.assertIn("Purchase Orders", generate_plan.call_args.kwargs["page_context"])
 
     def test_trusted_policy_allows_explicit_confirm_in_staging(self):
-        sensitive = [{"step_id": "confirm", "risk": "medium"}]
+        sensitive = [{"step_id": "confirm", "risk": "medium", "trigger": "confirm"}]
         allowed, reason = trusted_execution_check("Create and confirm the purchase order", sensitive, "staging")
         self.assertTrue(allowed)
         self.assertEqual(reason, "")
@@ -125,6 +125,12 @@ class AIPlanSchemaTests(TestCase):
     def test_trusted_policy_blocks_unrequested_confirm(self):
         sensitive = [{"step_id": "confirm", "risk": "medium"}]
         allowed, reason = trusted_execution_check("Create a purchase order", sensitive, "staging")
+        self.assertFalse(allowed)
+        self.assertIn("explicitly request", reason)
+
+    def test_trusted_policy_requires_the_same_sensitive_verb(self):
+        sensitive = [{"step_id": "confirm", "risk": "medium", "trigger": "confirm"}]
+        allowed, reason = trusted_execution_check("Submit the purchase order", sensitive, "staging")
         self.assertFalse(allowed)
         self.assertIn("explicitly request", reason)
 
