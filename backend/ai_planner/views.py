@@ -104,7 +104,7 @@ class AIPlanView(AIProjectMixin, APIView):
         )
         validated = validate_plan(generated, project)
         eligible, eligibility_reason = trusted_execution_check(
-            serializer.validated_data["instruction"], validated["sensitive_steps"], ("production" if "prod" in environment.name.lower() else project.environment)
+            serializer.validated_data["instruction"], validated["sensitive_steps"], environment.environment_type
         )
         return Response({
             "mode": serializer.validated_data["mode"],
