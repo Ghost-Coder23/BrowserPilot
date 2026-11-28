@@ -278,6 +278,7 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
         <div key={label} className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className="mt-2 text-2xl font-semibold">{value}</div></div>)}
     </div>
 
+    {observedPage && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-[10px] text-emerald-200"><CheckCircle2 size={14}/><span className="font-semibold">{observedPage.title || "Application inspected"}</span><span className="text-slate-500">{observedPage.control_count} visible controls</span><span className="ml-auto max-w-full truncate text-slate-500">{observedPage.url}</span></div>}
     {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-xs text-rose-300">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs text-emerald-300">{notice}</div>}
     {loading ? <div className="panel rounded-2xl p-10 text-center text-sm text-slate-500">Loading your projects…</div> : projects.length === 0 ? <div className="panel rounded-2xl p-10 text-center"><FolderKanban className="mx-auto mb-3 text-slate-600" size={24}/><div className="text-sm font-semibold">Create a project first</div><p className="mt-2 text-xs text-slate-500">Test cases are organised under a project and its approved application environment.</p></div> : <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
@@ -321,9 +322,12 @@ type AIPlan = {
   questions: string[];
   summary: string;
   spec: { schema_version: number; steps: Array<Record<string, any>> };
-  sensitive_steps: Array<{step_id:string;index:number;action:string;reason:string}>;
+  sensitive_steps: Array<{step_id:string;index:number;action:string;risk:"medium"|"high";reason:string}>;
   eligible_for_trusted_execution: boolean;
   execution_available: boolean;
+  eligibility_reason: string;
+  page_observed: boolean;
+  observed_page: {title:string;url:string;control_count:number}|null;
   message: string;
 };
 
@@ -333,8 +337,11 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
   const [instruction, setInstruction] = useState("");
   const [mode, setMode] = useState<"task"|"test">("task");
   const [pageContext, setPageContext] = useState("");
+  const [observedPage, setObservedPage] = useState<{title:string;url:string;control_count:number}|null>(null);
   const [plan, setPlan] = useState<AIPlan|null>(null);
+  const [latestRun, setLatestRun] = useState<ExecutionRecord|null>(null);
   const [loading, setLoading] = useState(false);
+  const [observing, setObserving] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -353,6 +360,49 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       }).catch(err=>{if(!cancelled)setError(err.message || "Could not load projects.");});
     return ()=>{cancelled=true;};
   }, [workspaceId]);
+  const observe = async () => {
+    if (!projectId) return;
+    setObserving(true); setError(""); setNotice(""); setPlan(null); setLatestRun(null);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/observe/`, {method:"POST"});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not inspect the application.");
+      const page = data.page;
+      setObservedPage({title:page.title,url:page.url,control_count:page.control_count});
+      setPageContext(`Page title: ${page.title}\nCurrent URL: ${page.url}\nVisible page text:\n${page.text}\nVisible controls (JSON): ${JSON.stringify(page.controls)}`);
+      setNotice(`Inspected ${page.title || page.url}. Found ${page.control_count} visible controls. Form values and credentials were not collected.`);
+    } catch(err) { setError(err instanceof Error ? err.message : "Could not inspect the application."); }
+    finally { setObserving(false); }
+  };
+  useEffect(() => {
+    if (!latestRun || !projectId || !["queued","running"].includes(latestRun.status)) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/${latestRun.id}/`);
+        const data = await response.json();
+        if (response.ok && !cancelled) setLatestRun(data);
+      } catch { /* Retry on the next poll. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 2500);
+    return () => {cancelled=true;window.clearInterval(timer);};
+  }, [workspaceId,projectId,latestRun?.id,latestRun?.status]);
+  const executeTask = async () => {
+    if (!plan || mode !== "task" || !plan.ready_for_review) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/execute/`, {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({instruction,summary:plan.summary,spec:plan.spec}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not queue the task.");
+      setLatestRun({id:data.run.id,status:data.run.status,test_title:data.run.test_title,version_number:1,error_message:"",result:{}});
+      setNotice(data.message || "Task queued.");
+    } catch(err) {setError(err instanceof Error?err.message:"Could not queue the task.");}
+    finally {setSaving(false);}
+  };
   const generate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError(""); setNotice(""); setPlan(null); setLoading(true);
     try {
@@ -389,7 +439,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       <div className="relative space-y-5">
         <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
           <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Project / application</span>
-            <select required value={projectId} onChange={e=>{setProjectId(e.target.value);setPlan(null);}} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50">
+            <select required value={projectId} onChange={e=>{setProjectId(e.target.value);setPlan(null);setObservedPage(null);setPageContext("");setLatestRun(null);}} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50">
               {projects.length===0 && <option value="">No projects available</option>}
               {projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
@@ -410,8 +460,8 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
           <textarea rows={4} maxLength={20000} value={pageContext} onChange={e=>setPageContext(e.target.value)} placeholder="Visible page headings, button names, form labels…" className="w-full rounded-lg border border-white/10 bg-[#080e18] p-3 text-xs text-slate-200 outline-none"/>
         </details>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-[10px] text-slate-500"><ShieldCheck size={13} className="text-emerald-300"/> Trusted policy · sensitive actions gated</div>
-          <button disabled={loading || !projectId || !instruction.trim()} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 text-xs font-semibold text-white shadow-glow disabled:opacity-50"><Sparkles size={14}/>{loading?"Planning workflow…":"Generate action plan"}</button>
+          <div className="flex items-center gap-2 text-[10px] text-slate-500"><ShieldCheck size={13} className="text-emerald-300"/> Trusted policy · environment and high-impact restrictions apply</div>
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={observing || !projectId} onClick={()=>void observe()} className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-4 py-3 text-xs font-semibold text-slate-300 disabled:opacity-50"><Search size={13}/>{observing?"Inspecting…":"Inspect live app"}</button><button disabled={loading || !projectId || !instruction.trim()} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 text-xs font-semibold text-white shadow-glow disabled:opacity-50"><Sparkles size={14}/>{loading?"Planning workflow…":"Generate action plan"}</button></div>
         </div>
       </div>
     </form>
@@ -423,8 +473,16 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-semibold text-slate-200">Action sequence</span><span className="text-[10px] text-slate-500">{plan.spec.steps.length} steps</span></div>
         <div className="space-y-2">{plan.spec.steps.map((step,index)=><div key={step.id||index} className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-400/10 text-[10px] font-semibold text-indigo-200">{index+1}</span><div className="min-w-0 flex-1"><div className="text-xs font-semibold text-slate-200">{String(step.action).replaceAll("_"," ")}</div><div className="mt-1 break-words font-mono text-[10px] text-slate-500">{step.locator ? `${step.locator.strategy}: ${step.locator.name || step.locator.value}` : step.url || step.expected || step.value || step.name || ""}</div></div>{plan.sensitive_steps.some(item=>item.step_id===step.id) && <span className="shrink-0 rounded-md bg-amber-300/10 px-2 py-1 text-[9px] text-amber-200">Sensitive</span>}</div>)}</div>
       </div>
-      {plan.sensitive_steps.length>0 && <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-amber-200"><LockKeyhole size={13}/> Sensitive actions detected</div><p className="text-[10px] leading-relaxed text-slate-400">Trusted mode does not silently approve business commits. These steps need explicit workspace authorization before unattended execution.</p></div>}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><div className="text-[10px] text-slate-500">Plan validated against Test Spec v1 · Not executed</div>{plan.mode==="test" && plan.ready_for_review && <button disabled={saving} onClick={()=>void saveAsDraft()} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving?"Saving draft…":"Save as test draft"}</button>}</div>
+      {plan.sensitive_steps.length>0 && <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-amber-200"><LockKeyhole size={13}/> Sensitive actions detected</div><div className="space-y-1">{plan.sensitive_steps.map(item=><p key={item.step_id} className="text-[10px] text-slate-400">{item.risk.toUpperCase()} · {item.reason}</p>)}</div>{plan.eligibility_reason && <p className="mt-2 text-[10px] text-amber-200">{plan.eligibility_reason}</p>}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><div className="text-[10px] text-slate-500">Validated Test Spec v1 · Awaiting execution</div><div className="flex flex-wrap gap-2">{plan.mode==="test" && plan.ready_for_review && <button disabled={saving} onClick={()=>void saveAsDraft()} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving?"Saving draft…":"Save as test draft"}</button>}{plan.mode==="task" && plan.ready_for_review && <button disabled={saving || !plan.eligible_for_trusted_execution} onClick={()=>void executeTask()} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40"><Play size={13}/>{saving?"Queueing task…":"Run task"}</button>}</div></div>
+    </div>}
+    {latestRun && <div className="panel space-y-4 rounded-2xl p-5 md:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300">Browser execution</div><h2 className="mt-1 text-base font-semibold text-slate-100">{latestRun.test_title}</h2><p className="mt-1 text-[10px] text-slate-500">Run {latestRun.id}</p></div><span className={`rounded-full px-3 py-1.5 text-[10px] font-semibold ${latestRun.status==="passed"?"bg-emerald-300/10 text-emerald-200":latestRun.status==="failed"?"bg-rose-300/10 text-rose-200":"bg-sky-300/10 text-sky-200"}`}>{latestRun.status.toUpperCase()}</span></div>
+      {["queued","running"].includes(latestRun.status) && <div className="flex items-center gap-3 rounded-xl border border-sky-300/10 bg-sky-300/[0.04] p-4 text-xs text-sky-200"><Activity size={15}/> Browser worker is executing the workflow. This panel refreshes automatically.</div>}
+      {latestRun.status==="failed" && <div className="rounded-xl border border-rose-300/15 bg-rose-300/[0.04] p-3 text-xs text-rose-200">{latestRun.error_message || "The browser task failed. Review the step evidence below."}</div>}
+      {latestRun.result?.artifact_names?.includes("execution.webm") && <div><div className="mb-2 text-xs font-semibold text-slate-200">Recorded browser session</div><video controls playsInline preload="metadata" className="w-full rounded-xl border border-white/10 bg-black" src={`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/${latestRun.id}/artifacts/execution.webm/`}/></div>}
+      {latestRun.result?.steps?.length ? <div><div className="mb-2 text-xs font-semibold text-slate-200">Execution steps</div><div className="space-y-2">{latestRun.result.steps.map((step,index)=><div key={step.step_id} className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3"><span className="text-[10px] text-slate-500">{index+1}</span><div className="min-w-0 flex-1"><div className="text-xs text-slate-200">{step.action.replaceAll("_"," ")}</div>{step.error&&<div className="mt-1 text-[10px] text-rose-300">{step.error}</div>}</div><span className={`text-[10px] ${step.status==="passed"?"text-emerald-300":"text-rose-300"}`}>{step.status}</span></div>)}</div></div>:null}
+      {latestRun.result?.artifact_names?.length ? <div className="text-[10px] text-slate-500">Evidence: {latestRun.result.artifact_names.join(", ")}</div>:null}
     </div>}
   </div>;
 }
