@@ -86,6 +86,6 @@ Credential API (workspace owner/admin/developer):
 - `POST` to the same URL with JSON `{"name":"odoo_username","value":"..." }` — create or replace a credential.
 - `DELETE /api/v1/workspaces/{workspace_id}/projects/{project_id}/environments/{environment_id}/secrets/{secret_id}/` — delete a credential.
 
-Use lowercase aliases such as `odoo_username` and `odoo_password`. AI plans may refer to them as `{{secret:odoo_username}}` and `{{secret:odoo_password}}` in a `fill` step. Values are decrypted only inside the worker, filled at runtime, and masked with Chromium text-security styling in the recorded page. Secret placeholders—not plaintext—are stored in immutable test versions.
+Use lowercase aliases such as `odoo_username` and `odoo_password`. AI plans may refer to them as `{{secret:odoo_username}}` and `{{secret:odoo_password}}` in a `fill` step. The observer and worker decrypt values transiently in backend memory; the AI provider receives only aliases and sanitized page summaries. The worker fills them at runtime and masks credential fields with Chromium text-security styling in recorded video and screenshots. Secret placeholders—not plaintext—are stored in immutable test versions.
 
 The worker must receive the same `BROWSERPILOT_VAULT_KEY` as the API. Configure the key before using the vault; do not use a development key in production.
