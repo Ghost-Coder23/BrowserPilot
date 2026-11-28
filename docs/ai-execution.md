@@ -41,7 +41,7 @@ Request:
 ```
 
 Response contains a validated `spec`, questions for missing information,
-sensitive-step metadata, and an execution eligibility flag. `mode` is either
+sensitive-step metadata, an `eligible_for_trusted_execution` flag, and `execution_available: false` until the live browser task runner is integrated. `mode` is either
 `task` (one-time task) or `test` (reusable test).
 
 The planner starts from the configured project URL. Page context should be
