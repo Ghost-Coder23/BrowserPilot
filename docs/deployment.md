@@ -47,6 +47,14 @@ docker compose --env-file .env -f infra/docker-compose.yml ps
 
 The frontend listens on `127.0.0.1:3000` for a host-based reverse proxy. Configure Nginx to forward the BrowserPilot domain to that address, enable HTTPS, and forward the original `Host` and `X-Forwarded-Proto: https` headers.\n\nIf your Nginx reverse proxy also runs in Docker, connect only that Nginx container to the dedicated frontend proxy network and use the Compose service name as the upstream:\n\n```bash\ndocker network connect browserpilot_proxy <your-nginx-container-name>\n```\n\nThen configure its upstream as `http://frontend:3000`. The `browserpilot_proxy` network is isolated and contains only the frontend; the API, worker and database are not attached to it. Do not proxy public traffic directly to the API or database. The API and worker communicate on the separate Compose network.
 
+For an initial test before buying/configuring a domain, keep port 3000 bound to loopback and open an SSH tunnel from your Windows PC:
+
+```powershell
+ssh -L 3000:127.0.0.1:3000 <server-user>@<server-ip>
+```
+
+Keep that terminal open and browse to `http://localhost:3000`. Do not open port 3000 to the public internet. Use a real HTTPS domain before inviting other users or storing real credentials.
+
 After the API reports healthy, create the initial owner account:
 
 ```bash
