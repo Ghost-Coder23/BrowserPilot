@@ -15,9 +15,9 @@ class ObservationError(RuntimeError):
     pass
 
 
-EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
-TOKEN_RE = re.compile(r"(?i)\b(?:bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
-LONG_SECRET_RE = re.compile(r"\b[A-Za-z0-9_-]{32,}\b")
+EMAIL_RE = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
+TOKEN_RE = re.compile(r"(?i)\\b(?:bearer\\s+)[A-Za-z0-9._~+/=-]{12,}")
+LONG_SECRET_RE = re.compile(r"\\b[A-Za-z0-9_-]{32,}\\b")
 
 
 def _redact(text):
@@ -26,63 +26,41 @@ def _redact(text):
     return LONG_SECRET_RE.sub("[redacted-value]", text)
 
 
-def observe_page(start_url, allowed_hosts, timeout_ms=25000):
-    """Open the configured project URL and return a sanitized visible UI summary."""
-    allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts if host}
-    try:
-        validate_request_target(start_url, allowed_hosts)
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            context = browser.new_context(viewport={"width": 1440, "height": 900})
-            page = context.new_page()
-
-            def guard_request(route):
-                try:
-                    validate_request_target(route.request.url, allowed_hosts)
-                    route.continue_()
-                except TargetBlocked:
-                    route.abort("blockedbyclient")
-
-            page.route("**/*", guard_request)
-            page.goto(start_url, wait_until="domcontentloaded", timeout=timeout_ms)
-            page.locator("body").wait_for(state="visible", timeout=timeout_ms)
-            title = page.title()
-            current_url = page.url
-            body_text = page.locator("body").inner_text(timeout=timeout_ms)
-            controls = page.locator(
-                "button, a, input, select, textarea, [role='button'], "
-                "[role='link'], [role='menuitem'], [role='tab']"
-            ).evaluate_all("""elements => elements.slice(0, 120).map((element, index) => {
-                const style = window.getComputedStyle(element);
-                const rect = element.getBoundingClientRect();
-                const visible = style.display !== "none" && style.visibility !== "hidden" &&
-                    rect.width > 0 && rect.height > 0;
-                if (!visible) return null;
-                const tag = element.tagName.toLowerCase();
-                const role = element.getAttribute("role") ||
-                    (tag === "a" ? "link" : tag === "button" ? "button" :
-                    tag === "textarea" ? "textbox" :
-                    tag === "select" ? "combobox" :
-                    tag === "input" ? (element.type === "checkbox" ? "checkbox" :
-                    element.type === "radio" ? "radio" : "textbox") : "control");
-                const labels = element.labels ? Array.from(element.labels).map(label => label.innerText).join(" ") : "";
-                const name = element.getAttribute("aria-label") || labels ||
-                    element.innerText || element.getAttribute("title") ||
-                    element.getAttribute("placeholder") || "";
-                return {
-                    index,
-                    tag,
-                    role,
-                    name: String(name).replace(/\s+/g, " ").trim().slice(0, 160),
-                    placeholder: (element.getAttribute("placeholder") || "").slice(0, 120),
-                    input_type: tag === "input" ? (element.type || "text") : "",
-                    disabled: Boolean(element.disabled || element.getAttribute("aria-disabled") === "true")
-                };
-            }).filter(Boolean)""")
-            context.close()
-            browser.close()
-    except Exception as exc:
-        raise ObservationError(str(exc)[:600]) from exc
+def summarize_page(page):
+    """Extract a small visible UI summary without reading field values."""
+    title = page.title()
+    current_url = page.url
+    body_text = page.locator("body").inner_text(timeout=10000)
+    controls = page.locator(
+        "button, a, input, select, textarea, [role='button'], "
+        "[role='link'], [role='menuitem'], [role='tab']"
+    ).evaluate_all("""elements => elements.slice(0, 120).map((element, index) => {
+        const style = window.getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        const visible = style.display !== "none" && style.visibility !== "hidden" &&
+            rect.width > 0 && rect.height > 0;
+        if (!visible) return null;
+        const tag = element.tagName.toLowerCase();
+        const role = element.getAttribute("role") ||
+            (tag === "a" ? "link" : tag === "button" ? "button" :
+            tag === "textarea" ? "textbox" :
+            tag === "select" ? "combobox" :
+            tag === "input" ? (element.type === "checkbox" ? "checkbox" :
+            element.type === "radio" ? "radio" : "textbox") : "control");
+        const labels = element.labels ? Array.from(element.labels).map(label => label.innerText).join(" ") : "";
+        const name = element.getAttribute("aria-label") || labels ||
+            element.innerText || element.getAttribute("title") ||
+            element.getAttribute("placeholder") || "";
+        return {
+            index,
+            tag,
+            role,
+            name: String(name).replace(/\\s+/g, " ").trim().slice(0, 160),
+            placeholder: (element.getAttribute("placeholder") || "").slice(0, 120),
+            input_type: tag === "input" ? (element.type || "text") : "",
+            disabled: Boolean(element.disabled || element.getAttribute("aria-disabled") === "true")
+        };
+    }).filter(Boolean)""")
 
     parsed = urlsplit(current_url)
     safe_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
@@ -102,3 +80,46 @@ def observe_page(start_url, allowed_hosts, timeout_ms=25000):
         "control_count": len(clean_controls),
         "observation": "Read-only visible page inspection. Form values and credentials were not collected.",
     }
+
+
+def observe_page(start_url, allowed_hosts, timeout_ms=25000):
+    """Open the configured project URL and return a sanitized visible UI summary."""
+    allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts if host}
+    browser = None
+    context = None
+    try:
+        validate_request_target(start_url, allowed_hosts)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            page = context.new_page()
+
+            def guard_request(route):
+                try:
+                    validate_request_target(route.request.url, allowed_hosts)
+                    route.continue_()
+                except TargetBlocked:
+                    route.abort("blockedbyclient")
+
+            page.route("**/*", guard_request)
+            page.goto(start_url, wait_until="domcontentloaded", timeout=timeout_ms)
+            page.locator("body").wait_for(state="visible", timeout=timeout_ms)
+            result = summarize_page(page)
+            context.close()
+            context = None
+            browser.close()
+            browser = None
+            return result
+    except Exception as exc:
+        raise ObservationError(str(exc)[:600]) from exc
+    finally:
+        if context:
+            try:
+                context.close()
+            except Exception:
+                pass
+        if browser:
+            try:
+                browser.close()
+            except Exception:
+                pass
