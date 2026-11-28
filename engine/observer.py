@@ -34,7 +34,7 @@ def summarize_page(page):
     controls = page.locator(
         "button, a, input, select, textarea, [role='button'], "
         "[role='link'], [role='menuitem'], [role='tab']"
-    ).evaluate_all("""elements => elements.slice(0, 60).map((element, index) => {
+    ).evaluate_all(r"""elements => elements.slice(0, 60).map((element, index) => {
         const style = window.getComputedStyle(element);
         const rect = element.getBoundingClientRect();
         const visible = style.display !== "none" && style.visibility !== "hidden" &&
