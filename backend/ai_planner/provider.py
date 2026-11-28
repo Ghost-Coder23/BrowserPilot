@@ -4,7 +4,13 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
-from rest_framework.exceptions import APIException, ServiceUnavailable
+from rest_framework.exceptions import APIException
+
+
+class ProviderUnavailable(APIException):
+    status_code = 503
+    default_detail = "The AI provider is temporarily unavailable."
+    default_code = "ai_provider_unavailable"
 
 
 SYSTEM_PROMPT = """You are BrowserPilot's browser-test planner.
@@ -31,7 +37,7 @@ Use timeout_ms between 100 and 120000. Output JSON only."""
 def generate_plan(instruction, project, page_context="", mode="task"):
     api_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if not api_key:
-        raise ServiceUnavailable(
+        raise ProviderUnavailable(
             "AI is not configured. Set OPENROUTER_API_KEY in the backend environment."
         )
     model = os.getenv("BROWSERPILOT_AI_MODEL", "openrouter/free").strip()
@@ -70,7 +76,7 @@ def generate_plan(instruction, project, page_context="", mode="task"):
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         raise APIException(f"AI provider request failed ({exc.code}): {detail}") from exc
     except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise ServiceUnavailable("The AI provider is temporarily unavailable.") from exc
+        raise ProviderUnavailable("The AI provider is temporarily unavailable.") from exc
     try:
         content = result["choices"][0]["message"]["content"]
         return json.loads(content)
