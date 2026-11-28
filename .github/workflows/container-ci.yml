@@ -1,0 +1,37 @@
+name: Container Build
+
+on:
+  push:
+    branches: [develop, main]
+    paths:
+      - "backend/**"
+      - "engine/**"
+      - "frontend/**"
+      - "infra/**"
+      - ".dockerignore"
+      - ".env.production.example"
+      - ".github/workflows/container-ci.yml"
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "backend/**"
+      - "engine/**"
+      - "frontend/**"
+      - "infra/**"
+      - ".dockerignore"
+      - ".env.production.example"
+      - ".github/workflows/container-ci.yml"
+
+jobs:
+  compose-and-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare non-production CI environment
+        run: cp .env.production.example .env
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env -f infra/docker-compose.yml config --quiet
+      - name: Build backend API and worker image
+        run: docker build -f infra/backend.Dockerfile -t browserpilot-backend:ci .
+      - name: Build Next.js frontend image
+        run: docker build -f infra/frontend.Dockerfile --build-arg DJANGO_API_URL=http://api:8000 -t browserpilot-frontend:ci .
