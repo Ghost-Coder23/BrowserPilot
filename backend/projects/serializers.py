@@ -9,7 +9,7 @@ from .validators import validate_allowed_hostname, validate_target_url
 class ProjectEnvironmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProjectEnvironment
-        fields = ["id", "name", "base_url", "is_default", "created_at"]
+        fields = ["id", "name", "environment_type", "base_url", "is_default", "created_at"]
         read_only_fields = ["id", "created_at"]
 
     def validate_base_url(self, value):
@@ -77,6 +77,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             project=project,
             name=project.get_environment_display(),
             base_url=project.application_url,
+            environment_type=project.environment,
             is_default=True,
         )
         return project
