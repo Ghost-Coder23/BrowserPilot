@@ -78,12 +78,12 @@ Application-level DNS checks alone cannot eliminate DNS rebinding races.
 
 ## Current limitations
 
-- Remote observer and worker use a fresh unauthenticated browser context. Login
-  workflows cannot yet reuse a user session or securely retrieve stored credentials.
+- Remote observer and worker use fresh isolated browser contexts. Saved credentials can
+  be injected into login form fields, but existing browser profiles, MFA/SSO and
+  persistent authenticated sessions are not supported yet.
 - Local/private applications require the separately scoped local-agent milestone.
-- Live browser streaming/WebSockets, user-authorized credential vault, workspace
-  action grants, distributed workers, cancellation, retry policies and richer task
-  history remain future work.
+- Live browser streaming/WebSockets, workspace action grants, distributed workers,
+  cancellation, retry policies and richer task history remain future work.
 
 
 ## Authenticated environments and credential vault
