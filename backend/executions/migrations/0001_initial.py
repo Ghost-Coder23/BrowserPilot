@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
         ("workspaces", "0001_initial"),
         ("projects", "0001_initial"),
-        ("browser_tests", "0001_initial"),
+        ("tests_app", "0001_initial"),
     ]
     operations = [
         migrations.CreateModel(
@@ -25,8 +25,8 @@ class Migration(migrations.Migration):
                 ("finished_at", models.DateTimeField(blank=True, null=True)),
                 ("project", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="execution_runs", to="projects.project")),
                 ("requested_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="requested_execution_runs", to=settings.AUTH_USER_MODEL)),
-                ("test_case", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="execution_runs", to="browser_tests.testcase")),
-                ("test_version", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="execution_runs", to="browser_tests.testversion")),
+                ("test_case", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="execution_runs", to="tests_app.testcase")),
+                ("test_version", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="execution_runs", to="tests_app.testversion")),
                 ("workspace", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="execution_runs", to="workspaces.workspace")),
             ],
             options={"ordering": ["-created_at"]},
