@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "workspaces",
     "projects",
+    "tests_app",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
