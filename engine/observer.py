@@ -15,9 +15,9 @@ class ObservationError(RuntimeError):
     pass
 
 
-EMAIL_RE = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
-TOKEN_RE = re.compile(r"(?i)\\b(?:bearer\\s+)[A-Za-z0-9._~+/=-]{12,}")
-LONG_SECRET_RE = re.compile(r"\\b[A-Za-z0-9_-]{32,}\\b")
+EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+TOKEN_RE = re.compile(r"(?i)\b(?:bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
+LONG_SECRET_RE = re.compile(r"\b[A-Za-z0-9_-]{32,}\b")
 
 
 def _redact(text):
@@ -73,7 +73,7 @@ def observe_page(start_url, allowed_hosts, timeout_ms=25000):
                     index,
                     tag,
                     role,
-                    name: String(name).replace(/\\s+/g, " ").trim().slice(0, 160),
+                    name: String(name).replace(/\s+/g, " ").trim().slice(0, 160),
                     placeholder: (element.getAttribute("placeholder") || "").slice(0, 120),
                     input_type: tag === "input" ? (element.type || "text") : "",
                     disabled: Boolean(element.disabled || element.getAttribute("aria-disabled") === "true")
