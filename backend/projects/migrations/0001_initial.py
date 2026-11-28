@@ -34,6 +34,7 @@ class Migration(migrations.Migration):
                 ("hostname", models.CharField(max_length=253)),
                 ("project", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="allowed_domains", to="projects.project")),
             ],
+            options={"ordering": ["hostname"]},
         ),
         migrations.CreateModel(
             name="ProjectEnvironment",
