@@ -32,6 +32,13 @@ class ChromiumRecorderIntegrationTests(unittest.TestCase):
         self.assertEqual(len({step["id"] for step in steps}), len(steps))
         page.close()
 
+    def test_blocks_requests_outside_project_allowlist(self):
+        page = self.browser.new_page()
+        BrowserRecorder(page, allowed_hosts={"example.com"})
+        with self.assertRaises(Exception):
+            page.goto("https://outside.example.net", timeout=3000)
+        page.close()
+
 
 if __name__ == "__main__":
     unittest.main()
