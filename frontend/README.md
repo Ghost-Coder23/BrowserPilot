@@ -28,6 +28,8 @@ Accounts are provisioned by an administrator through Django admin or `createsupe
 - Workspace-scoped project listing and creation.
 - Project editing and archiving.
 - Default and additional project environments.
+- Test Library connected to the versioned test authoring API.
+- Queue execution against an immutable published version and view step results/artifact links.
 - Allowed-hostname display and server-side validation.
 
-Other dashboard sections still contain illustrative prototype data. Browser execution is not implemented.
+Other dashboard sections still contain illustrative prototype data. The local Playwright worker must be started separately from Django; see `../engine/README.md`.
