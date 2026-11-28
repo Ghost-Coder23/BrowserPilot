@@ -2,7 +2,7 @@
 import unittest
 from playwright.sync_api import sync_playwright
 
-from engine.observer import _redact, summarize_page
+from engine.observer import _redact, authenticate_page, summarize_page
 
 
 class ObserverSanitizationTests(unittest.TestCase):
@@ -29,6 +29,29 @@ class ChromiumObserverIntegrationTests(unittest.TestCase):
         cls.browser.close()
         cls.playwright.stop()
 
+    def test_authentication_observation_uses_vault_aliases_without_returning_values(self):
+        page = self.browser.new_page()
+        page.set_content("""
+            <!doctype html>
+            <html><body>
+              <form onsubmit="event.preventDefault(); document.body.innerHTML = '<h1>Purchases</h1><a>Purchase Orders</a>'">
+                <label for="login">Email</label><input id="login" type="email" />
+                <label for="password">Password</label><input id="password" type="password" />
+                <button type="submit">Log in</button>
+              </form>
+            </body></html>
+        """)
+        aliases = authenticate_page(page, {
+            "odoo_username": "qa@example.com",
+            "odoo_password": "private-test-password",
+        })
+        result = summarize_page(page)
+        self.assertEqual(aliases, ["odoo_username", "odoo_password"])
+        self.assertIn("Purchases", result["text"])
+        self.assertNotIn("qa@example.com", str(result))
+        self.assertNotIn("private-test-password", str(result))
+        page.close()
+
     def test_summarizes_visible_controls_without_reading_field_values(self):
         page = self.browser.new_page()
         page.set_content("""
@@ -46,7 +69,7 @@ class ChromiumObserverIntegrationTests(unittest.TestCase):
         names = [item["name"] for item in result["controls"]]
         self.assertIn("Purchase Orders", names)
         self.assertIn("New Order", names)
-        self.assertIn("[sensitive field]", names)
+        self.assertIn("Password", names)
         self.assertNotIn("Private Supplier Name", str(result))
         self.assertNotIn("private-password", str(result))
         page.close()
