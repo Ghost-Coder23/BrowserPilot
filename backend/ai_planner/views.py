@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from engine.observer import ObservationError, observe_page
 from executions.models import ExecutionRun
-from projects.models import Project
+from projects.models import Project, ProjectEnvironment
 from tests_app.models import TestCase, TestVersion
 from tests_app.spec import validate_test_spec
 from workspaces.models import Workspace
@@ -130,6 +130,9 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
         if project.status != Project.Status.ACTIVE:
             return Response({"detail": "Only active projects can run AI browser tasks."}, status=status.HTTP_409_CONFLICT)
         instruction = serializer.validated_data["instruction"]
+        environment = get_object_or_404(ProjectEnvironment, project=project, pk=serializer.validated_data["environment_id"]) if serializer.validated_data.get("environment_id") else project.environments.filter(is_default=True).first()
+        if environment is None:
+            raise ValidationError({"environment_id": "This project has no configured environment."})
         submitted_spec = serializer.validated_data["spec"]
         if not isinstance(submitted_spec, dict) or set(submitted_spec) != {"schema_version", "steps"}:
             raise ValidationError({"spec": "A valid Test Spec v1 object is required."})
