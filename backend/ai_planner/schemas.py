@@ -6,7 +6,7 @@ from rest_framework import serializers
 from tests_app.spec import validate_test_spec
 
 
-MEDIUM_RISK = re.compile(r"\b(confirm|approve|validate|post|submit|finali[sz]e)\b", re.IGNORECASE)
+MEDIUM_RISK = re.compile(r"\b(create|save|confirm|approve|validate|post|submit|finali[sz]e)\b", re.IGNORECASE)
 HIGH_RISK = re.compile(r"\b(pay|payment|refund|delete|remove|cancel|send|email|transfer|withdraw)\b", re.IGNORECASE)
 
 
