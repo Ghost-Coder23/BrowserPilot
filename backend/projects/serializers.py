@@ -1,5 +1,7 @@
 from urllib.parse import urlsplit
+
 from rest_framework import serializers
+
 from .models import AllowedDomain, Project, ProjectEnvironment
 from .validators import validate_allowed_hostname, validate_target_url
 
@@ -16,13 +18,21 @@ class ProjectEnvironmentSerializer(serializers.ModelSerializer):
 
 
 class ProjectSerializer(serializers.ModelSerializer):
-    allowed_domains = serializers.ListField(child=serializers.CharField(max_length=253), write_only=True, required=False)
-    allowed_hosts = serializers.SlugRelatedField(source="allowed_domains", many=True, read_only=True, slug_field="hostname")
+    allowed_domains = serializers.ListField(
+        child=serializers.CharField(max_length=253), write_only=True, required=False
+    )
+    allowed_hosts = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Project
-        fields = ["id", "name", "description", "application_url", "environment", "status", "allowed_domains", "allowed_hosts", "created_at", "updated_at"]
+        fields = [
+            "id", "name", "description", "application_url", "environment", "status",
+            "allowed_domains", "allowed_hosts", "created_at", "updated_at",
+        ]
         read_only_fields = ["id", "status", "created_at", "updated_at"]
+
+    def get_allowed_hosts(self, obj):
+        return list(obj.allowed_domains.values_list("hostname", flat=True))
 
     def validate_application_url(self, value):
         validate_target_url(value)
@@ -44,7 +54,9 @@ class ProjectSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         domains = validated_data.pop("allowed_domains", [])
         project = Project.objects.create(**validated_data)
-        AllowedDomain.objects.bulk_create([AllowedDomain(project=project, hostname=host) for host in domains])
+        AllowedDomain.objects.bulk_create([
+            AllowedDomain(project=project, hostname=host) for host in domains
+        ])
         return project
 
     def update(self, instance, validated_data):
@@ -58,6 +70,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             instance.allowed_domains.exclude(hostname__in=normalized).delete()
             existing = set(instance.allowed_domains.values_list("hostname", flat=True))
             AllowedDomain.objects.bulk_create([
-                AllowedDomain(project=instance, hostname=item) for item in normalized if item not in existing
+                AllowedDomain(project=instance, hostname=item)
+                for item in normalized if item not in existing
             ])
         return instance
