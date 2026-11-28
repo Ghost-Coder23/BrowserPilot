@@ -2,7 +2,8 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 WORKDIR /app
 COPY backend/requirements.txt /app/backend/requirements.txt
@@ -15,7 +16,7 @@ WORKDIR /app/backend
 
 RUN mkdir -p /app/backend/media /app/backend/staticfiles \
     && useradd --create-home --uid 10001 browserpilot \
-    && chown -R browserpilot:browserpilot /app
+    && chown -R browserpilot:browserpilot /app /ms-playwright
 USER browserpilot
 
 EXPOSE 8000
