@@ -45,6 +45,55 @@ class ExecutionApiTests(TestCase):
         response = self.client.post(self.url, {}, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_reusable_test_cannot_confirm_without_explicit_instruction(self):
+        self.version.spec = {
+            "schema_version": 1,
+            "steps": [{
+                "id": "confirm-order", "action": "click",
+                "locator": {"strategy": "role", "value": "button", "name": "Confirm Order"},
+            }],
+        }
+        self.version.save(update_fields=["spec"])
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("explicitly request", response.data["detail"])
+
+    def test_reusable_test_can_confirm_when_description_explicitly_requests_it(self):
+        self.version.title = "Confirm purchase order"
+        self.version.description = "Create and confirm a purchase order in staging."
+        self.version.spec = {
+            "schema_version": 1,
+            "steps": [{
+                "id": "confirm-order", "action": "click",
+                "locator": {"strategy": "role", "value": "button", "name": "Confirm Order"},
+            }],
+        }
+        self.version.save(update_fields=["title", "description", "spec"])
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 201)
+
+    def test_reusable_test_blocks_high_impact_actions(self):
+        self.version.title = "Send purchase order"
+        self.version.description = "Send purchase order to supplier."
+        self.version.spec = {
+            "schema_version": 1,
+            "steps": [{
+                "id": "send-order", "action": "click",
+                "locator": {"strategy": "role", "value": "button", "name": "Send"},
+            }],
+        }
+        self.version.save(update_fields=["title", "description", "spec"])
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("workspace authorization", response.data["detail"])
+
+    def test_paused_project_cannot_queue_execution(self):
+        self.project.status = Project.Status.PAUSED
+        self.project.save(update_fields=["status"])
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("active projects", response.data["detail"])
+
     def test_viewer_cannot_queue_execution(self):
         viewer = User.objects.create_user(username="readonly", password="Strong-test-pass-123")
         WorkspaceMembership.objects.create(workspace=self.workspace, user=viewer, role="viewer")
