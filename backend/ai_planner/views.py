@@ -1,55 +1,173 @@
+import uuid
+
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from engine.observer import ObservationError, observe_page
+from executions.models import ExecutionRun
 from projects.models import Project
+from tests_app.models import TestCase, TestVersion
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
 from tests_app.permissions import CanManageTests
 
 from .provider import generate_plan
-from .schemas import validate_plan
-from .serializers import PlanRequestSerializer
+from .schemas import trusted_execution_check, validate_plan
+from .serializers import ExecuteTaskSerializer, PlanRequestSerializer
 
 
-class AIPlanView(APIView):
+class AIProjectMixin:
     permission_classes = [permissions.IsAuthenticated, IsWorkspaceMember, CanManageTests]
 
-    def post(self, request, workspace_id, project_id):
-        serializer = PlanRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+    def get_project(self, workspace_id, project_id, request):
         workspace = get_object_or_404(
             Workspace.objects.filter(memberships__user=request.user).distinct(),
             pk=workspace_id,
         )
-        project = get_object_or_404(
+        return get_object_or_404(
             Project.objects.filter(workspace=workspace).prefetch_related("allowed_domains"),
             pk=project_id,
         )
+
+    def observe(self, project):
+        allowed_hosts = set(project.allowed_domains.values_list("hostname", flat=True))
+        if not allowed_hosts:
+            from urllib.parse import urlsplit
+            allowed_hosts.add(urlsplit(project.application_url).hostname)
+        try:
+            return observe_page(project.application_url, allowed_hosts)
+        except ObservationError as exc:
+            from rest_framework.exceptions import ServiceUnavailable
+            raise ServiceUnavailable(
+                "BrowserPilot could not inspect this application. Check that Chromium is installed, "
+                "the project URL is reachable, and its hostname is approved. " + str(exc)
+            ) from exc
+
+
+class AIObserveView(AIProjectMixin, APIView):
+    def post(self, request, workspace_id, project_id):
+        project = self.get_project(workspace_id, project_id, request)
+        observation = self.observe(project)
+        return Response({
+            "observed": True,
+            "project_id": str(project.id),
+            "page": observation,
+        })
+
+
+class AIPlanView(AIProjectMixin, APIView):
+    def post(self, request, workspace_id, project_id):
+        serializer = PlanRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.get_project(workspace_id, project_id, request)
+        page_context = serializer.validated_data.get("page_context", "")
+        observation = None
+        if not page_context.strip():
+            observation = self.observe(project)
+            page_context = (
+                f"Page title: {observation['title']}\\n"
+                f"Current URL: {observation['url']}\\n"
+                f"Visible page text:\\n{observation['text']}\\n"
+                f"Visible controls (JSON): {observation['controls']}"
+            )
         generated = generate_plan(
             instruction=serializer.validated_data["instruction"],
             project=project,
-            page_context=serializer.validated_data.get("page_context", ""),
+            page_context=page_context,
             mode=serializer.validated_data["mode"],
         )
         validated = validate_plan(generated, project)
-        sensitive = validated.pop("sensitive_steps")
-        questions = validated.pop("questions")
-        ready = not questions and bool(validated["spec"]["steps"])
         return Response({
             "mode": serializer.validated_data["mode"],
             "approval_policy": "trusted",
-            "execution_policy": "trusted_with_sensitive_action_gate",
-            "ready_for_review": ready,
-            "questions": questions,
+            "execution_policy": "trusted_with_environment_and_action_restrictions",
+            "ready_for_review": not validated["questions"] and bool(validated["spec"]["steps"]),
+            "questions": validated["questions"],
             "summary": validated["summary"],
             "spec": validated["spec"],
-            "sensitive_steps": sensitive,
-            "eligible_for_trusted_execution": ready and not sensitive,
-            "execution_available": False,
+            "sensitive_steps": validated["sensitive_steps"],
+            "page_observed": observation is not None,
+            "observed_page": {
+                "title": observation["title"],
+                "url": observation["url"],
+                "control_count": observation["control_count"],
+            } if observation else None,
+            "execution_available": True,
             "message": (
-                "Plan generated. Review it before execution."
-                if ready else "More information is required before this plan can be executed."
+                "Plan generated from the observed application. Review it before queuing."
+                if not validated["questions"] and validated["spec"]["steps"]
+                else "More information is required before this plan can be executed."
             ),
         }, status=status.HTTP_200_OK)
+
+
+class AIExecuteTaskView(AIProjectMixin, APIView):
+    @transaction.atomic
+    def post(self, request, workspace_id, project_id):
+        serializer = ExecuteTaskSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project = self.get_project(workspace_id, project_id, request)
+        instruction = serializer.validated_data["instruction"]
+        validated = validate_plan({
+            "summary": serializer.validated_data["summary"],
+            "questions": [],
+            "steps": serializer.validated_data["spec"].get("steps", [])
+                if isinstance(serializer.validated_data["spec"], dict) else None,
+        }, project)
+        if not validated["spec"]["steps"]:
+            return Response({"detail": "There are no browser actions to execute."}, status=400)
+
+        allowed, reason = trusted_execution_check(
+            instruction, validated["sensitive_steps"], project.environment
+        )
+        if not allowed:
+            return Response({
+                "detail": reason,
+                "sensitive_steps": validated["sensitive_steps"],
+                "queued": False,
+            }, status=status.HTTP_409_CONFLICT)
+
+        # A one-time task is stored as an immutable test version so it uses the
+        # same audited, deterministic Playwright worker and video artifact pipeline.
+        title = f"AI task · {validated['summary'][:125]} · {uuid.uuid4().hex[:6]}"
+        test_case = TestCase.objects.create(
+            workspace=project.workspace,
+            project=project,
+            title=title,
+            description=f"One-time AI task. Original instruction: {instruction}",
+            status=TestCase.Status.PUBLISHED,
+            draft_spec=validated["spec"],
+            created_by=request.user,
+        )
+        version = TestVersion.objects.create(
+            test_case=test_case,
+            number=1,
+            title=title,
+            description=test_case.description,
+            spec=validated["spec"],
+            published_by=request.user,
+        )
+        test_case.current_version = version
+        test_case.save(update_fields=["current_version", "updated_at"])
+        run = ExecutionRun.objects.create(
+            workspace=project.workspace,
+            project=project,
+            test_case=test_case,
+            test_version=version,
+            requested_by=request.user,
+        )
+        return Response({
+            "queued": True,
+            "execution_available": True,
+            "approval_policy": "trusted",
+            "run": {
+                "id": str(run.id),
+                "status": run.status,
+                "test_title": title,
+                "project_id": str(project.id),
+            },
+            "message": "Your task has been queued for the BrowserPilot worker.",
+        }, status=status.HTTP_202_ACCEPTED)
