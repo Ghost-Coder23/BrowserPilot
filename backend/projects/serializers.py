@@ -46,9 +46,16 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         url = attrs.get("application_url", getattr(self.instance, "application_url", ""))
-        if url and "allowed_domains" in attrs:
-            host = (urlsplit(url).hostname or "").lower().rstrip(".")
-            attrs["allowed_domains"] = list(dict.fromkeys([host, *attrs["allowed_domains"]]))
+        if url:
+            app_host = (urlsplit(url).hostname or "").lower().rstrip(".")
+            if "allowed_domains" in attrs:
+                hosts = attrs["allowed_domains"]
+            elif self.instance:
+                hosts = list(self.instance.allowed_domains.values_list("hostname", flat=True))
+            else:
+                hosts = []
+            # The primary application host is always included, even when the caller omits the list.
+            attrs["allowed_domains"] = list(dict.fromkeys([app_host, *hosts]))
         return attrs
 
     def create(self, validated_data):
@@ -65,8 +72,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             setattr(instance, attr, value)
         instance.save()
         if domains is not None:
-            host = (urlsplit(instance.application_url).hostname or "").lower().rstrip(".")
-            normalized = list(dict.fromkeys([host, *domains]))
+            normalized = list(dict.fromkeys(domains))
             instance.allowed_domains.exclude(hostname__in=normalized).delete()
             existing = set(instance.allowed_domains.values_list("hostname", flat=True))
             AllowedDomain.objects.bulk_create([
