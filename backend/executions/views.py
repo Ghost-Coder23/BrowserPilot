@@ -36,7 +36,7 @@ class ExecutionRunListCreateView(WorkspaceExecutionMixin, generics.ListCreateAPI
     def get_queryset(self):
         return ExecutionRun.objects.filter(
             workspace=self.get_workspace(), project=self.get_project()
-        ).select_related("project", "test_case", "test_version", "requested_by")
+        ).select_related("project", "test_case", "test_version", "requested_by", "environment")
 
     def create(self, request, *args, **kwargs):
         version_id = request.data.get("test_version")
