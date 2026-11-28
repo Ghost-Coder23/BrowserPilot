@@ -13,4 +13,5 @@ urlpatterns = [
     path("api/v1/auth/token/blacklist/", TokenBlacklistView.as_view(), name="token_blacklist"),
     path("api/v1/auth/me/", CurrentUserView.as_view(), name="current-user"),
     path("api/v1/workspaces/", include("workspaces.urls")),
+    path("api/v1/workspaces/<uuid:workspace_id>/projects/<uuid:project_id>/runs/", include("executions.urls")),
 ]
