@@ -8,14 +8,14 @@ from rest_framework.views import APIView
 from projects.models import Project
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
-from projects.permissions import CanManageWorkspaceProjects
 from .models import TestCase, TestVersion
 from .serializers import TestCaseSerializer, TestVersionSerializer
 from .spec import validate_test_spec
+from .permissions import CanManageTests
 
 
 class WorkspaceTestMixin:
-    permission_classes = [permissions.IsAuthenticated, IsWorkspaceMember, CanManageWorkspaceProjects]
+    permission_classes = [permissions.IsAuthenticated, IsWorkspaceMember, CanManageTests]
 
     def get_workspace(self):
         return get_object_or_404(
