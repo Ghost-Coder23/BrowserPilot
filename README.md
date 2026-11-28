@@ -46,12 +46,12 @@ Celery/Redis, Django Channels/WebSockets, S3 storage, smart multi-provider routi
 
 ## AI execution flow
 
-1. Inspect the project's configured URL in an isolated Chromium browser.
-2. Collect sanitized visible page text and interactive controls; do not collect form values or passwords.
-3. Send the user's instruction and page context to the configured AI provider.
-4. Validate the response against Test Spec v1 and the project's hostname allowlist.
+1. Inspect the selected environment URL in an isolated Chromium browser.
+2. If a recognizable login form and saved credentials are available, the backend observer signs in transiently and captures both login-page and authenticated-page controls.
+3. Send the instruction, sanitized page summaries and credential alias names—but never credential values—to the configured AI provider.
+4. Validate the response against Test Spec v1, the environment policy and the project hostname allowlist.
 5. Queue an authorized one-time task or save a reusable test draft.
-6. Execute with Playwright and capture video, cursor/click indicators, screenshots and step results.
+6. Execute in a fresh browser session: replay login using encrypted environment credentials, perform the requested workflow, and capture video, cursor/click indicators, screenshots and step results.
 
 The model never executes arbitrary JavaScript, Python or shell commands.
 
