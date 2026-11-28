@@ -3,10 +3,11 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from unittest.mock import patch
 
+from executions.models import ExecutionRun
 from projects.models import Project
 from workspaces.models import Workspace, WorkspaceMembership
 
-from .schemas import validate_plan
+from .schemas import trusted_execution_check, validate_plan
 
 User = get_user_model()
 
@@ -73,6 +74,77 @@ class AIPlanSchemaTests(TestCase):
         self.assertFalse(response.data["eligible_for_trusted_execution"])
         self.assertFalse(response.data["execution_available"])
         self.assertEqual(response.data["sensitive_steps"][0]["step_id"], "confirm-order")
+
+    def test_trusted_policy_allows_explicit_confirm_in_staging(self):
+        sensitive = [{"step_id": "confirm", "risk": "medium"}]
+        allowed, reason = trusted_execution_check("Create and confirm the purchase order", sensitive, "staging")
+        self.assertTrue(allowed)
+        self.assertEqual(reason, "")
+
+    def test_trusted_policy_blocks_unrequested_confirm(self):
+        sensitive = [{"step_id": "confirm", "risk": "medium"}]
+        allowed, reason = trusted_execution_check("Create a purchase order", sensitive, "staging")
+        self.assertFalse(allowed)
+        self.assertIn("explicitly request", reason)
+
+    def test_trusted_policy_blocks_high_impact_actions(self):
+        sensitive = [{"step_id": "delete", "risk": "high"}]
+        allowed, reason = trusted_execution_check("Delete the old order", sensitive, "staging")
+        self.assertFalse(allowed)
+        self.assertIn("workspace authorization", reason)
+
+    def test_trusted_policy_blocks_sensitive_production_actions(self):
+        sensitive = [{"step_id": "confirm", "risk": "medium"}]
+        allowed, reason = trusted_execution_check("Confirm the purchase order", sensitive, "production")
+        self.assertFalse(allowed)
+        self.assertIn("production", reason)
+
+    def test_ai_execute_endpoint_queues_one_time_task(self):
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/execute/",
+            {
+                "instruction": "Open Purchases and click the Create button",
+                "summary": "Open Purchases and start a new order",
+                "spec": {
+                    "schema_version": 1,
+                    "steps": [{
+                        "id": "open-purchases", "action": "click",
+                        "locator": {"strategy": "role", "value": "link", "name": "Purchases"},
+                    }],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 202)
+        self.assertTrue(response.data["queued"])
+        run = ExecutionRun.objects.get(pk=response.data["run"]["id"])
+        self.assertEqual(run.status, ExecutionRun.Status.QUEUED)
+        self.assertIn("AI task", run.test_case.title)
+        self.assertEqual(run.test_version.spec["steps"][0]["id"], "open-purchases")
+
+    def test_ai_execute_endpoint_blocks_unrequested_confirmation(self):
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/execute/",
+            {
+                "instruction": "Create a purchase order",
+                "summary": "Create a purchase order",
+                "spec": {
+                    "schema_version": 1,
+                    "steps": [{
+                        "id": "confirm-order", "action": "click",
+                        "locator": {"strategy": "role", "value": "button", "name": "Confirm Order"},
+                    }],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(response.data["queued"])
+        self.assertEqual(ExecutionRun.objects.count(), 0)
 
     def test_plan_endpoint_requires_workspace_access(self):
         client = APIClient()
