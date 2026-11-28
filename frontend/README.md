@@ -30,6 +30,7 @@ Accounts are provisioned by an administrator through Django admin or `createsupe
 - Default and additional project environments.
 - Test Library connected to the versioned test authoring API.
 - Queue execution against an immutable published version and view step results/artifact links.
+- AI assistant with live page inspection, natural-language planning, one-time task queueing and WebM execution playback.
 - Allowed-hostname display and server-side validation.
 
-Other dashboard sections still contain illustrative prototype data. The local Playwright worker must be started separately from Django; see `../engine/README.md`.
+Other dashboard sections still contain illustrative prototype data. The Playwright worker must be started separately from Django; the backend runtime also needs Chromium for live page observation. See `../engine/README.md` and `../docs/ai-execution.md`.
