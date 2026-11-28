@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
+
 from .models import Workspace, WorkspaceMembership
 
 User = get_user_model()
@@ -18,7 +19,7 @@ class WorkspaceApiTests(TestCase):
     def test_workspace_list_is_membership_scoped(self):
         response = self.client.get("/api/v1/workspaces/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_workspace_creation_assigns_owner_membership(self):
         response = self.client.post("/api/v1/workspaces/", {"name": "New Team"}, format="json")
