@@ -1,3 +1,4 @@
+import re
 import uuid
 
 from django.db import transaction
@@ -148,6 +149,14 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
             "questions": [],
             "steps": submitted_spec["steps"],
         }, project)
+        available_aliases = set(ProjectSecret.objects.filter(environment=environment).values_list("name", flat=True))
+        for step in validated["spec"]["steps"]:
+            if step["action"] == "fill" and isinstance(step.get("value"), str):
+                match = re.fullmatch(r"\\{\\{secret:([a-z][a-z0-9_]{1,63})\\}\\}", step["value"])
+                if "{{secret:" in step["value"] and not match:
+                    raise ValidationError({"spec": f"Step {step['id']} has an invalid secret placeholder."})
+                if match and match.group(1) not in available_aliases:
+                    raise ValidationError({"spec": f"Credential alias '{match.group(1)}' is not saved in the selected environment."})
         if not validated["spec"]["steps"]:
             return Response({"detail": "There are no browser actions to execute."}, status=400)
 
