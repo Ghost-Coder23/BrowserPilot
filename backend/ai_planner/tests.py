@@ -195,7 +195,9 @@ class AIPlanSchemaTests(TestCase):
         self.assertFalse(response.data["queued"])
         self.assertEqual(ExecutionRun.objects.count(), 0)
 
-    def test_plan_endpoint_requires_workspace_access(self):
+    @patch("ai_planner.views.observe_page")
+    def test_plan_endpoint_requires_workspace_access(self, observe_page):
+        observe_page.return_value = {"title": "Purchases", "url": "https://erp.example.com/web", "text": "Purchase Orders", "controls": [], "control_count": 0}
         client = APIClient()
         client.force_authenticate(self.user)
         response = client.post(
