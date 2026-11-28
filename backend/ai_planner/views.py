@@ -61,7 +61,10 @@ class AIProjectMixin:
 class AIObserveView(AIProjectMixin, APIView):
     def post(self, request, workspace_id, project_id):
         project = self.get_project(workspace_id, project_id, request)
-        observation = self.observe(project)
+        environment_id = request.data.get("environment_id")
+        environment = get_object_or_404(ProjectEnvironment, project=project, pk=environment_id) if environment_id else project.environments.filter(is_default=True).first()
+        target_url = environment.base_url if environment else project.application_url
+        observation = self.observe(project, target_url)
         return Response({
             "observed": True,
             "project_id": str(project.id),
@@ -85,7 +88,7 @@ class AIPlanView(AIProjectMixin, APIView):
             f"Page title: {observation['title']}\n"
             f"Current URL: {observation['url']}\n"
             f"Visible page text:\n{observation['text']}\n"
-            f"Visible controls (JSON): {observation['controls']}\\n"
+            f"Visible controls (JSON): {observation['controls']}\n"
             f"Available credential aliases (names only; never values): {secret_aliases}. "
             "Use {{secret:alias}} as the fill value for matching credential fields. Never request or infer secret values."
         )
@@ -97,6 +100,7 @@ class AIPlanView(AIProjectMixin, APIView):
             project=project,
             page_context=page_context,
             mode=serializer.validated_data["mode"],
+            project_url=environment.base_url,
         )
         validated = validate_plan(generated, project)
         eligible, eligibility_reason = trusted_execution_check(
