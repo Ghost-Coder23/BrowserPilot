@@ -44,6 +44,8 @@ class TestCaseSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        if "draft_spec" in validated_data and validated_data["draft_spec"] != instance.draft_spec:
+            instance.status = TestCase.Status.DRAFT
         for key, value in validated_data.items():
             setattr(instance, key, value)
         instance.save()
