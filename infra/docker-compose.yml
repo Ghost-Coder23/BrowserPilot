@@ -67,7 +67,7 @@ services:
       args:
         DJANGO_API_URL: http://api:8000
     restart: unless-stopped
-    env_file: ../.env
+    # Do not pass backend/database/AI/vault secrets into the frontend container.
     environment:
       DJANGO_API_URL: http://api:8000
       NODE_ENV: production
