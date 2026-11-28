@@ -1,0 +1,209 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, Boxes, BriefcaseBusiness,
+  ChevronDown, CircleHelp, Clock3, Command, CreditCard, FileCheck2, FlaskConical,
+  FolderKanban, Gauge, GitBranch, LayoutDashboard, LifeBuoy, LockKeyhole,
+  MoreHorizontal, Plus, Radio, Search, Settings2, ShieldCheck, Sparkles,
+  TerminalSquare, Users, Workflow, Zap, Play, CheckCircle2, XCircle, Menu
+} from "lucide-react";
+
+const nav = [
+  { label: "Workspace", items: [
+    { name: "Overview", icon: LayoutDashboard },
+    { name: "Projects", icon: FolderKanban },
+    { name: "Test library", icon: FlaskConical },
+    { name: "Test suites", icon: Boxes },
+  ]},
+  { label: "Operations", items: [
+    { name: "Executions", icon: Activity, count: "3" },
+    { name: "Live sessions", icon: Radio },
+    { name: "Schedules", icon: Clock3 },
+    { name: "Reports", icon: FileCheck2 },
+  ]},
+  { label: "Platform", items: [
+    { name: "AI configuration", icon: Bot },
+    { name: "Agents & workers", icon: Workflow },
+    { name: "Team & access", icon: Users },
+    { name: "Settings", icon: Settings2 },
+  ]},
+];
+
+const runs = [
+  { name: "Odoo · Sales order lifecycle", project: "ERP Regression", time: "2 min ago", duration: "01:42", status: "Passed" },
+  { name: "Fountain · Parent portal login", project: "School Management", time: "8 min ago", duration: "00:38", status: "Running" },
+  { name: "RetailFlow · Stock adjustment", project: "Retail Operations", time: "21 min ago", duration: "02:16", status: "Failed" },
+  { name: "Odoo · Customer creation", project: "ERP Regression", time: "Yesterday", duration: "00:54", status: "Passed" },
+];
+
+export default function Home() {
+  const [active, setActive] = useState("Overview");
+  const [mode, setMode] = useState<"Developer" | "Business">("Developer");
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <main className="min-h-screen text-slate-100">
+      <div className="flex min-h-screen">
+        <aside className={`fixed inset-y-0 left-0 z-40 flex w-[258px] flex-col border-r border-white/[0.07] bg-[#0b101a]/95 px-4 py-5 backdrop-blur-xl transition-transform lg:static lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="mb-9 flex items-center gap-3 px-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 via-indigo-500 to-teal-300 text-[#08101b] shadow-glow">
+              <Command size={21} strokeWidth={2.5} />
+            </div>
+            <div>
+              <div className="text-[17px] font-semibold tracking-tight">BrowserPilot</div>
+              <div className="text-[10px] font-medium uppercase tracking-[.2em] text-slate-500">Intelligent QA platform</div>
+            </div>
+          </div>
+
+          <button className="mb-6 flex items-center gap-3 rounded-xl border border-white/[0.09] bg-white/[0.035] p-3 text-left transition hover:bg-white/[0.07]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-400/15 text-indigo-300"><BriefcaseBusiness size={17}/></div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-xs font-semibold">BC Labs Workspace</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">Free development workspace</div>
+            </div>
+            <ChevronDown size={15} className="text-slate-500"/>
+          </button>
+
+          <div className="mb-2 flex items-center justify-between px-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[.19em] text-slate-600">Workspace mode</span>
+          </div>
+          <div className="mb-7 grid grid-cols-2 rounded-xl border border-white/[0.08] bg-black/20 p-1">
+            <button onClick={() => setMode("Developer")} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] font-semibold transition ${mode === "Developer" ? "bg-[#222d42] text-white shadow" : "text-slate-500 hover:text-slate-300"}`}><TerminalSquare size={13}/> Developer</button>
+            <button onClick={() => setMode("Business")} className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] font-semibold transition ${mode === "Business" ? "bg-[#222d42] text-white shadow" : "text-slate-500 hover:text-slate-300"}`}><BriefcaseBusiness size={13}/> Business</button>
+          </div>
+
+          <nav className="flex-1 space-y-7">
+            {nav.map((group) => (
+              <div key={group.label}>
+                <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[.19em] text-slate-600">{group.label}</div>
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const selected = active === item.name;
+                    return <button key={item.name} onClick={() => setActive(item.name)} className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] transition ${selected ? "bg-indigo-400/10 font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-300/10" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"}`}>
+                      <Icon size={16} className={selected ? "text-indigo-300" : "text-slate-500 group-hover:text-slate-300"}/>
+                      <span className="flex-1">{item.name}</span>
+                      {"count" in item && <span className="rounded-md bg-indigo-400/15 px-1.5 py-0.5 text-[10px] text-indigo-200">{item.count}</span>}
+                    </button>;
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          <div className="rounded-xl border border-indigo-300/10 bg-gradient-to-br from-indigo-500/10 to-teal-400/[0.04] p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-indigo-200"><Sparkles size={14}/> AI workspace</div>
+            <p className="mb-3 text-[11px] leading-relaxed text-slate-500">Connect a model provider to generate tests and investigate failures.</p>
+            <button onClick={() => setActive("AI configuration")} className="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200">Configure AI <span aria-hidden>→</span></button>
+          </div>
+          <div className="mt-4 flex items-center gap-2 border-t border-white/[0.07] pt-4">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-indigo-400 text-[11px] font-bold text-slate-950">BC</div>
+            <div className="min-w-0 flex-1"><div className="text-xs font-medium">Workspace admin</div><div className="text-[10px] text-slate-500">BC Labs</div></div>
+            <MoreHorizontal size={17} className="text-slate-500"/>
+          </div>
+        </aside>
+
+        {mobileOpen && <button aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-30 bg-black/60 lg:hidden"/>}
+
+        <section className="min-w-0 flex-1">
+          <header className="sticky top-0 z-20 flex h-[70px] items-center justify-between border-b border-white/[0.07] bg-[#080c14]/75 px-5 backdrop-blur-xl md:px-8">
+            <div className="flex items-center gap-3">
+              <button aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 lg:hidden"><Menu size={18}/></button>
+              <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex"><span>BC Labs Workspace</span><span>/</span><span className="text-slate-200">{active}</span></div>
+              <div className="text-sm font-semibold sm:hidden">{active}</div>
+            </div>
+            <div className="flex items-center gap-2 md:gap-4">
+              <div className="hidden h-9 w-64 items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 md:flex"><Search size={14} className="text-slate-500"/><span className="flex-1 text-[11px] text-slate-600">Search anything...</span><kbd className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-slate-500">⌘ K</kbd></div>
+              <button aria-label="Help" className="hidden rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-slate-200 sm:block"><CircleHelp size={17}/></button>
+              <button aria-label="Notifications" className="relative rounded-lg p-2 text-slate-400 hover:bg-white/5"><Bell size={17}/><span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-indigo-400"/></button>
+              <div className="hidden h-7 w-px bg-white/10 sm:block"/>
+              <div className="flex items-center gap-2"><div className="h-7 w-7 rounded-full bg-gradient-to-br from-teal-300 to-indigo-400"/><ChevronDown size={13} className="text-slate-500"/></div>
+            </div>
+          </header>
+
+          <div className="mx-auto max-w-[1500px] px-5 py-8 md:px-8 md:py-10">
+            <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+              <div>
+                <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><span className="h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_10px_#6ee7c1]"/> Your quality command centre</div>
+                <h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">Good morning, Brandon.</h1>
+                <p className="mt-2 max-w-xl text-sm text-slate-500">Here&apos;s what&apos;s happening across your applications and test environments.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.07]"><Plus size={15}/> New project</button>
+                <button className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"><Play size={13} fill="currentColor"/> Create a test</button>
+              </div>
+            </div>
+
+            <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: "Total test cases", value: "248", change: "+12 this week", icon: FlaskConical, color: "text-indigo-300", bg: "bg-indigo-400/10", trend: "up" },
+                { label: "Pass rate", value: "96.8%", change: "+2.4% vs last week", icon: ShieldCheck, color: "text-emerald-300", bg: "bg-emerald-400/10", trend: "up" },
+                { label: "Active executions", value: "03", change: "2 remote · 1 local", icon: Activity, color: "text-sky-300", bg: "bg-sky-400/10", trend: "live" },
+                { label: "Connected projects", value: "12", change: "Across 4 environments", icon: GitBranch, color: "text-amber-300", bg: "bg-amber-400/10", trend: "steady" },
+              ].map((stat) => {
+                const Icon = stat.icon;
+                return <div key={stat.label} className="panel group rounded-2xl p-5 transition duration-300 hover:-translate-y-0.5 hover:border-white/20">
+                  <div className="mb-5 flex items-center justify-between"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${stat.bg} ${stat.color}`}><Icon size={17}/></div><MoreHorizontal size={17} className="text-slate-600"/></div>
+                  <div className="text-[11px] font-medium text-slate-500">{stat.label}</div>
+                  <div className="mt-1 flex items-end justify-between"><div className="text-[29px] font-semibold tracking-tight">{stat.value}</div><span className="mb-1 text-[10px] text-slate-500">{stat.change}</span></div>
+                </div>;
+              })}
+            </div>
+
+            <div className="mb-7 grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+              <div className="panel subtle-grid overflow-hidden rounded-2xl p-5 md:p-6">
+                <div className="mb-6 flex items-start justify-between">
+                  <div><div className="text-sm font-semibold">Execution activity</div><div className="mt-1 text-[11px] text-slate-500">Test runs over the last 7 days</div></div>
+                  <button className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 py-1.5 text-[10px] text-slate-400">Last 7 days <ChevronDown size={12} className="ml-1 inline"/></button>
+                </div>
+                <div className="flex h-[178px] items-end gap-3 border-b border-white/[0.07] px-1 pb-3">
+                  {[
+                    [42,18,12],[58,22,10],[48,30,14],[72,16,8],[62,24,12],[84,12,5],[70,20,9]
+                  ].map((day, i) => <div key={i} className="flex h-full flex-1 items-end justify-center gap-[3px]">
+                    <div className="w-full max-w-[19px] rounded-t-sm bg-indigo-400/80 transition hover:bg-indigo-300" style={{height: day[0] + "%"}}/>
+                    <div className="w-full max-w-[19px] rounded-t-sm bg-emerald-300/70" style={{height: day[1] + "%"}}/>
+                    <div className="w-full max-w-[19px] rounded-t-sm bg-rose-400/65" style={{height: day[2] + "%"}}/>
+                  </div>)}
+                </div>
+                <div className="mt-3 flex justify-between px-1 text-[9px] text-slate-600"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                <div className="mt-5 flex flex-wrap gap-5 text-[10px] text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-indigo-400"/> Passed</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-emerald-300"/> Running</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-400"/> Failed</span></div>
+              </div>
+
+              <div className="panel relative overflow-hidden rounded-2xl p-5 md:p-6">
+                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-indigo-500/10 blur-3xl"/>
+                <div className="relative mb-5 flex items-center justify-between"><div><div className="text-sm font-semibold">AI test assistant</div><div className="mt-1 text-[11px] text-slate-500">Your intelligent testing partner</div></div><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/10 text-indigo-300"><Sparkles size={17}/></div></div>
+                <div className="relative rounded-xl border border-indigo-300/10 bg-indigo-400/[0.055] p-4">
+                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-indigo-200"><Bot size={14}/> Ready when you are</div>
+                  <p className="text-xs leading-relaxed text-slate-400">Describe a workflow in plain English and let BrowserPilot turn it into an executable test.</p>
+                  <div className="mt-4 rounded-lg border border-white/[0.08] bg-[#0a101b]/80 p-3 text-[11px] text-slate-500">e.g. Test the complete sales order process...</div>
+                  <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-400/15 py-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-400/25"><Sparkles size={13}/> Generate test with AI</button>
+                </div>
+                <div className="relative mt-4 flex items-center justify-between text-[10px]"><span className="flex items-center gap-1.5 text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> AI provider not configured</span><button className="font-semibold text-indigo-300 hover:text-indigo-200">Configure →</button></div>
+              </div>
+            </div>
+
+            <div className="panel overflow-hidden rounded-2xl">
+              <div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] px-5 py-5 sm:flex-row sm:items-center md:px-6">
+                <div><div className="text-sm font-semibold">Recent executions</div><div className="mt-1 text-[11px] text-slate-500">A live view of your latest test activity</div></div>
+                <button className="text-left text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 sm:text-right">View all executions →</button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-left">
+                  <thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600"><th className="px-6 py-3">Test / workflow</th><th className="px-4 py-3">Project</th><th className="px-4 py-3">Started</th><th className="px-4 py-3">Duration</th><th className="px-6 py-3 text-right">Status</th></tr></thead>
+                  <tbody>{runs.map((run) => <tr key={run.name} className="border-b border-white/[0.045] last:border-0 transition hover:bg-white/[0.02]">
+                    <td className="px-6 py-4"><div className="text-xs font-medium text-slate-200">{run.name}</div><div className="mt-1 text-[10px] text-slate-600">Run ID · BP-2026-00{runs.indexOf(run)+1}</div></td>
+                    <td className="px-4 py-4 text-[11px] text-slate-400">{run.project}</td><td className="px-4 py-4 text-[11px] text-slate-500">{run.time}</td><td className="px-4 py-4 font-mono text-[10px] text-slate-500">{run.duration}</td>
+                    <td className="px-6 py-4 text-right"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium ${run.status === "Passed" ? "bg-emerald-400/10 text-emerald-300" : run.status === "Running" ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{run.status === "Passed" ? <CheckCircle2 size={11}/> : run.status === "Running" ? <Activity size={11}/> : <XCircle size={11}/>} {run.status}</span></td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
