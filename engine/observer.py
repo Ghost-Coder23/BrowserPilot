@@ -92,7 +92,7 @@ def authenticate_page(page, credentials, timeout_ms=8000):
     if not password_alias or not username_alias or not password_input.count():
         return aliases_used
     page_hint = (page.title() + " " + page.locator("body").inner_text(timeout=3000)[:2000]).lower()
-    if not re.search(r"\\b(log[\\s-]?in|sign[\\s-]?in|login)\\b", page_hint):
+    if not re.search(r"\b(log[\s-]?in|sign[\s-]?in|login)\b", page_hint):
         return aliases_used
     username_input = page.locator(
         'input[type="email"]:visible, input[autocomplete="username"]:visible, '
