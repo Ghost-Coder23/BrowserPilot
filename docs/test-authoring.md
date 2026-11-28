@@ -12,6 +12,7 @@ All routes require an authenticated user and workspace membership.
 - `PATCH /api/v1/workspaces/{workspace_id}/projects/{project_id}/tests/{test_id}/` — update its draft
 - `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/tests/{test_id}/publish/` — publish a new immutable version
 - `GET /api/v1/workspaces/{workspace_id}/projects/{project_id}/tests/{test_id}/versions/` — list published versions
+- `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/tests/{test_id}/archive/` — archive a test while retaining all published versions
 
 Owners, admins, developers and business members can author tests. Viewers can read only. Project and workspace scope are checked server-side.
 
@@ -60,9 +61,10 @@ Supported locator strategies: accessible `role`, `label`, `placeholder`, `test_i
 
 - Draft edits only change `draft_spec` and test metadata.
 - Publishing copies the current validated draft into a new numbered `TestVersion`.
-- Published version records are not exposed to update or delete endpoints.
+- Published version records are not exposed to update or delete endpoints; title, description and spec are snapshotted.
 - Editing a draft after publication marks the test as Draft while retaining the previous version.
-- A test with any published version cannot be deleted through the API.
+- A test with any published version cannot be deleted through the API; archive it instead.
+- Archived tests are read-only and cannot be published again.
 - A future execution must pin one exact version ID; it must never execute a moving draft.
 
 ## Current milestone boundary
