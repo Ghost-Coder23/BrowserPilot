@@ -12,6 +12,7 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+python -m playwright install --with-deps chromium
 # Copy .env.example to .env, then replace DJANGO_SECRET_KEY with a long random value.
 python manage.py migrate
 python manage.py createsuperuser
@@ -52,5 +53,17 @@ python manage.py test workspaces projects tests_app executions engine
 python manage.py check
 ```
 
-The local Playwright execution worker is available; see [the engine guide](../engine/README.md). Distributed scheduling, AI orchestration, live WebSocket updates, invitations, billing, and self-service registration are not implemented yet.
-\n\n## Browser worker\n\nInstall Chromium with `python -m playwright install chromium`, then run `python manage.py run_browser_worker`. The worker polls queued runs. See `../engine/README.md` for the security boundary and local setup.\n
+The live AI observer and Playwright task worker are available. The observer uses Chromium in the Django runtime, so Chromium must be installed on the API host as well as the worker host. AI planning requires `OPENROUTER_API_KEY`; `BROWSERPILOT_AI_MODEL` defaults to `openrouter/free`.
+
+
+## Browser worker
+
+Run `python manage.py run_browser_worker` as a separate process. It polls queued test and AI task runs. See [the engine guide](../engine/README.md) for worker isolation and security boundaries.
+
+## AI endpoints
+
+- `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/observe/` — inspect the configured project URL.
+- `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/plan/` — generate a validated plan using supplied or automatically observed page context.
+- `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/execute/` — validate and queue a one-time task.
+
+The observer starts a fresh unauthenticated session. It does not reuse user browser cookies or retrieve credentials. See [AI execution documentation](../docs/ai-execution.md).
