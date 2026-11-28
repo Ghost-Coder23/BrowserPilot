@@ -48,8 +48,11 @@ services:
       context: ..
       dockerfile: infra/backend.Dockerfile
     restart: unless-stopped
-    env_file: ../.env
     environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in the root .env file}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1},api
+      BROWSERPILOT_VAULT_KEY: ${BROWSERPILOT_VAULT_KEY:?Set BROWSERPILOT_VAULT_KEY in the root .env file}
       DATABASE_URL: postgres://${POSTGRES_USER:-browserpilot}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-browserpilot}
       BROWSERPILOT_MEDIA_ROOT: /app/backend/media
     command: ["python", "manage.py", "run_browser_worker", "--poll-interval", "3"]
