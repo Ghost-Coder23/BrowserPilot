@@ -65,27 +65,6 @@ class ChromiumStepExecutorIntegrationTests(unittest.TestCase):
         self.assertGreater(video_path.stat().st_size, 0)
         self.assertEqual(video_path.suffix, ".webm")
 
-    def test_failed_execution_still_finalizes_video_artifact(self):
-        result = execute_test(
-            spec={
-                "schema_version": 1,
-                "steps": [{
-                    "id": "missing-control",
-                    "action": "assert_visible",
-                    "locator": {"strategy": "label", "value": "A control that does not exist"},
-                    "timeout_ms": 1000,
-                }],
-            },
-            allowed_hosts=set(),
-            artifacts_dir=self.artifacts / "failed-run",
-            start_url=None,
-        )
-        self.assertEqual(result["status"], "failed")
-        self.assertIn("execution.webm", result["artifact_names"])
-        video_path = self.artifacts / "failed-run" / "execution.webm"
-        self.assertTrue(video_path.is_file())
-        self.assertGreater(video_path.stat().st_size, 0)
-
     def test_secret_placeholder_is_injected_and_masked(self):
         from engine.executor import StepExecutionError
 
@@ -162,6 +141,30 @@ class ChromiumStepExecutorIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(screenshot["artifact"], "chromium-smoke.png")
         self.assertTrue((self.artifacts / screenshot["artifact"]).is_file())
+
+
+class BrowserExecutionLifecycleIntegrationTests(unittest.TestCase):
+    def test_failed_execution_still_finalizes_video_artifact(self):
+        artifacts = Path(tempfile.mkdtemp(prefix="browserpilot-failed-run-"))
+        result = execute_test(
+            spec={
+                "schema_version": 1,
+                "steps": [{
+                    "id": "missing-control",
+                    "action": "assert_visible",
+                    "locator": {"strategy": "label", "value": "A control that does not exist"},
+                    "timeout_ms": 1000,
+                }],
+            },
+            allowed_hosts=set(),
+            artifacts_dir=artifacts,
+            start_url=None,
+        )
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("execution.webm", result["artifact_names"])
+        video_path = artifacts / "execution.webm"
+        self.assertTrue(video_path.is_file())
+        self.assertGreater(video_path.stat().st_size, 0)
 
 
 if __name__ == "__main__":
