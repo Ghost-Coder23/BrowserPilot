@@ -233,6 +233,14 @@ class AIPlanSchemaTests(TestCase):
         self.assertTrue(allowed)
         self.assertEqual(reason, "")
 
+    def test_trusted_policy_requires_explicit_record_creation(self):
+        sensitive = [{"step_id": "create-order", "risk": "medium", "trigger": "create"}]
+        allowed, reason = trusted_execution_check("Create a new purchase order", sensitive, "staging")
+        self.assertTrue(allowed)
+        allowed, reason = trusted_execution_check("Open Purchases and inspect suppliers", sensitive, "staging")
+        self.assertFalse(allowed)
+        self.assertIn("explicitly request", reason)
+
     def test_trusted_policy_blocks_unrequested_confirm(self):
         sensitive = [{"step_id": "confirm", "risk": "medium"}]
         allowed, reason = trusted_execution_check("Create a purchase order", sensitive, "staging")
