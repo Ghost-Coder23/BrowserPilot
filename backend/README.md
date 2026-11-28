@@ -1,10 +1,10 @@
 # BrowserPilot API
 
-Django REST Framework control-plane API. This first backend slice provides JWT authentication, workspace membership, project CRUD, and project environments.
+Django REST Framework control-plane API. The current backend slice provides JWT authentication, workspace membership, project CRUD, project environments, and workspace-scoped access control.
 
 ## Local setup
 
-Requires Python 3.11+. PostgreSQL 15+ is recommended; SQLite is used automatically when DATABASE_URL is absent.
+Requires Python 3.11+. The example configuration uses SQLite so you can start without installing PostgreSQL. PostgreSQL is supported by setting `DATABASE_URL`.
 
 ```bash
 cd backend
@@ -12,30 +12,34 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
+# Copy .env.example to .env, then replace DJANGO_SECRET_KEY with a long random value.
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Set a long random DJANGO_SECRET_KEY and DJANGO_DEBUG=false outside local development. Never commit .env.
+The backend loads `.env` automatically. Never commit the real `.env` file. Keep `DJANGO_DEBUG=true` only for local development.
 
 ## Authentication
 
-POST /api/v1/auth/token/ with username and password to obtain a short-lived JWT. Send Authorization: Bearer <access> on API requests. Refresh at /api/v1/auth/token/refresh/. Access tokens last 15 minutes; refresh tokens last 7 days and rotate.
+- `POST /api/v1/auth/token/` — username/password login.
+- `POST /api/v1/auth/token/refresh/` — rotate refresh token.
+- `POST /api/v1/auth/token/blacklist/` — revoke refresh token.
+- `GET /api/v1/auth/me/` — current authenticated user.
 
-The frontend must not store tokens in localStorage. Before production browser auth, move token handling to secure HttpOnly cookies behind a same-site deployment/BFF.
+Access tokens last 15 minutes; refresh tokens last 7 days and rotate. The Next.js BFF stores tokens in HttpOnly, SameSite=Lax cookies. The browser never receives the JWT values or stores them in localStorage. Use HTTPS in production so cookies are Secure.
+
+Accounts are currently provisioned by an administrator; self-service registration and password reset are not exposed.
 
 ## API
 
-- GET /health/ — API and database health
-- POST /api/v1/workspaces/ — create a workspace; creator becomes owner
-- GET /api/v1/workspaces/ — only workspaces the caller belongs to
-- GET|POST /api/v1/workspaces/{workspace_id}/projects/
-- GET|PATCH|DELETE /api/v1/workspaces/{workspace_id}/projects/{project_id}/
-- GET|POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/environments/
+- `GET /health/` — API and database health.
+- `GET|POST /api/v1/workspaces/` — list memberships or create a workspace.
+- `GET|POST /api/v1/workspaces/{workspace_id}/projects/`
+- `GET|PATCH|DELETE /api/v1/workspaces/{workspace_id}/projects/{project_id}/`
+- `GET|POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/environments/`
 
-Project reads require workspace membership. Create/update requires owner, admin, or developer. Delete requires owner or admin. Queries are scoped through the authenticated user's memberships.
+Project reads require workspace membership. Create/update/archive requires owner, admin, or developer. Delete requires owner or admin. New projects receive a default environment record automatically. Additional environment URLs must use an allowlisted hostname.
 
 ## Browser target safety boundary
 
@@ -48,4 +52,4 @@ python manage.py test workspaces projects
 python manage.py check
 ```
 
-No browser execution, AI orchestration, Celery jobs, invitations, billing, or frontend API integration yet. Workspace creation is authenticated-user-only; user registration and invitations are not exposed.
+Browser execution, AI orchestration, Celery jobs, invitations, billing, and self-service registration are not implemented yet.
