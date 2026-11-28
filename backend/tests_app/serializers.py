@@ -16,15 +16,16 @@ class TestCaseSerializer(serializers.ModelSerializer):
     project = serializers.PrimaryKeyRelatedField(read_only=True)
     project_name = serializers.CharField(source="project.name", read_only=True)
     current_version_number = serializers.IntegerField(source="current_version.number", read_only=True, allow_null=True)
+    current_version_id = serializers.UUIDField(source="current_version.id", read_only=True, allow_null=True)
     versions = TestVersionSerializer(many=True, read_only=True)
 
     class Meta:
         model = TestCase
         fields = [
             "id", "project", "project_name", "title", "description", "status",
-            "draft_spec", "current_version_number", "versions", "created_at", "updated_at",
+            "draft_spec", "current_version_number", "current_version_id", "versions", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "project", "status", "current_version_number", "versions", "created_at", "updated_at"]
+        read_only_fields = ["id", "project", "status", "current_version_number", "current_version_id", "versions", "created_at", "updated_at"]
 
     def validate_title(self, title):
         project_id = self.instance.project_id if self.instance else self.context["view"].kwargs["project_id"]
