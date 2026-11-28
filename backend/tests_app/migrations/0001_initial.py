@@ -33,6 +33,8 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ("number", models.PositiveIntegerField()),
+                ("title", models.CharField(max_length=180)),
+                ("description", models.TextField(blank=True)),
                 ("spec", models.JSONField()),
                 ("published_at", models.DateTimeField(auto_now_add=True)),
                 ("published_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="published_test_versions", to=settings.AUTH_USER_MODEL)),
