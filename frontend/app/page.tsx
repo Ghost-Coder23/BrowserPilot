@@ -38,7 +38,9 @@ const runs = [
 ];
 
 
-type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string };\n\nfunction WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: "Developer" | "Business"; workspaceId: string }) {
+type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string };
+
+function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: "Developer" | "Business"; workspaceId: string }) {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
@@ -117,7 +119,8 @@ type ProjectRecord = { id: string; name: string; description: string; url: strin
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Allowed browser domains</span><input value={domains} onChange={e=>setDomains(e.target.value)} placeholder="staging.example.com, auth.example.com" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/><span className="mt-1 block text-[10px] text-slate-600">Comma-separated hostnames. The app hostname is automatically included.</span></label>
       <label className="block md:col-span-2"><span className="mb-2 block text-[11px] font-medium text-slate-300">Description</span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3} maxLength={500} placeholder="What does this application do, and which workflows should BrowserPilot validate?" className="w-full resize-y rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/></label>
     </div>{error&&<div role="alert" className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.07] px-3 py-2.5 text-[11px] text-rose-300">{error}</div>}<div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><p className="max-w-lg text-[10px] leading-relaxed text-slate-600">Allowlisting is recorded in this prototype only. The backend must enforce network restrictions before browser execution is enabled.</p><div className="flex gap-2"><button type="button" onClick={closeForm} className="rounded-lg border border-white/10 px-4 py-2.5 text-[11px] text-slate-300">Cancel</button><button type="submit" className="rounded-lg bg-indigo-400 px-4 py-2.5 text-[11px] font-semibold text-slate-950 hover:bg-indigo-300">Create project</button></div></div></form>}
-    {apiError&&active==="Projects"&&<div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-300">{apiError}</div>}\n    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center justify-between"><div className="text-sm font-semibold">Project overview</div><button onClick={()=>setSelectedProject(null)} className="text-[11px] text-indigo-300">Back to all projects</button></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div><div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
+    {apiError&&active==="Projects"&&<div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-300">{apiError}</div>}
+    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center justify-between"><div className="text-sm font-semibold">Project overview</div><button onClick={()=>setSelectedProject(null)} className="text-[11px] text-indigo-300">Back to all projects</button></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div><div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
     <div className="mb-6 grid gap-4 sm:grid-cols-3">{page.stats.map(([value,label])=><div key={label} className="panel rounded-2xl p-5"><div className="mb-4 text-[11px] text-slate-500">{label}</div><div className="text-2xl font-semibold tracking-tight">{value}</div><div className="mt-3 h-1 w-12 rounded-full bg-gradient-to-r from-indigo-400 to-teal-300"/></div>)}</div>
     <div className="panel overflow-hidden rounded-2xl"><div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center"><div><div className="text-sm font-semibold">{active}</div><div className="mt-1 text-[11px] text-slate-500">{loadingProjects ? "Loading…" : `${rows.length} records · ${mode} mode`}</div></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records..." className="w-full rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 sm:w-56"/></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600">{page.headers.map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row[0]} onClick={()=>active==="Projects"&&setSelectedProject(row[0])} className={active==="Projects"?"cursor-pointer border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]":"border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]"}><td className="px-5 py-4 text-[11px] font-medium text-slate-200">{row[0]}{active==="Projects"&&<span className="ml-2 text-indigo-300">↗</span>}</td>{row.slice(1).map((cell,i)=><td key={i} className="px-5 py-4 text-[11px] text-slate-400">{cell}</td>)}</tr>)}</tbody></table>{rows.length===0&&<div className="p-10 text-center text-xs text-slate-500">No records match your filter.</div>}</div></div>
     <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Live workspace data · Browser execution not enabled":"Prototype data · Backend integration in progress"}</span><span>BrowserPilot · v0.1.0</span></div>
@@ -127,7 +130,32 @@ type ProjectRecord = { id: string; name: string; description: string; url: strin
 function Dashboard() {
   const [active, setActive] = useState("Overview");
   const [mode, setMode] = useState<"Developer" | "Business">("Developer");
-  const [mobileOpen, setMobileOpen] = useState(false);\n  const [workspaces, setWorkspaces] = useState<{id:string;name:string;role:string}[]>([]);\n  const [workspaceId, setWorkspaceId] = useState("");\n  const [workspaceName, setWorkspaceName] = useState("");\n  const [workspaceLoading, setWorkspaceLoading] = useState(true);\n  const [workspaceError, setWorkspaceError] = useState("");\n  const [user, setUser] = useState<{username:string;email:string}>({username:"",email:""});\n  useEffect(() => {\n    let cancelled = false;\n    Promise.all([fetch("/api/backend/workspaces"), fetch("/api/backend/auth/me")]).then(async ([wr, ur]) => {\n      if (wr.status === 401 || ur.status === 401) { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); return; }\n      const wd = await wr.json(); const ud = await ur.json();\n      if (!wr.ok) throw new Error(wd.detail || "Could not load workspaces.");\n      const items = Array.isArray(wd) ? wd : (wd.results || []);\n      if (!cancelled) { setWorkspaces(items); setWorkspaceId(items[0]?.id || ""); setUser({username:ud.username || "",email:ud.email || ""}); }\n    }).catch(error => { if (!cancelled) setWorkspaceError(error.message || "Could not connect to the API."); }).finally(() => { if (!cancelled) setWorkspaceLoading(false); });\n    return () => { cancelled = true; };\n  }, []);\n  const createWorkspace = async (event: React.FormEvent<HTMLFormElement>) => {\n    event.preventDefault(); setWorkspaceError("");\n    const response = await fetch("/api/backend/workspaces", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:workspaceName.trim()})});\n    const data = await response.json();\n    if (!response.ok) { setWorkspaceError(data.name?.[0] || data.detail || "Workspace could not be created."); return; }\n    setWorkspaces(current => [...current, data]); setWorkspaceId(data.id); setWorkspaceName("");\n  };\n  const logout = async () => { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); };
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [workspaces, setWorkspaces] = useState<{id:string;name:string;role:string}[]>([]);
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [workspaceLoading, setWorkspaceLoading] = useState(true);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [user, setUser] = useState<{username:string;email:string}>({username:"",email:""});
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetch("/api/backend/workspaces"), fetch("/api/backend/auth/me")]).then(async ([wr, ur]) => {
+      if (wr.status === 401 || ur.status === 401) { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); return; }
+      const wd = await wr.json(); const ud = await ur.json();
+      if (!wr.ok) throw new Error(wd.detail || "Could not load workspaces.");
+      const items = Array.isArray(wd) ? wd : (wd.results || []);
+      if (!cancelled) { setWorkspaces(items); setWorkspaceId(items[0]?.id || ""); setUser({username:ud.username || "",email:ud.email || ""}); }
+    }).catch(error => { if (!cancelled) setWorkspaceError(error.message || "Could not connect to the API."); }).finally(() => { if (!cancelled) setWorkspaceLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+  const createWorkspace = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setWorkspaceError("");
+    const response = await fetch("/api/backend/workspaces", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:workspaceName.trim()})});
+    const data = await response.json();
+    if (!response.ok) { setWorkspaceError(data.name?.[0] || data.detail || "Workspace could not be created."); return; }
+    setWorkspaces(current => [...current, data]); setWorkspaceId(data.id); setWorkspaceName("");
+  };
+  const logout = async () => { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); };
 
   return (
     <main className="min-h-screen text-slate-100">
@@ -297,7 +325,8 @@ function Dashboard() {
     </main>
   );
 }
-\n
+
+
 function AuthGate({ children }: { children: React.ReactNode }) {
   const [checking, setChecking] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
