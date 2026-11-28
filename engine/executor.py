@@ -42,7 +42,7 @@ def _safe_filename(value, fallback):
     return (stem or fallback)[:70] + ".png"
 
 
-def _execute_step(page, step, artifacts_dir, allowed_hosts):
+def _execute_step(page, step, artifacts_dir, allowed_hosts, secrets=None):
     action = step["action"]
     timeout = step.get("timeout_ms", 30000)
     locator = None
@@ -55,7 +55,16 @@ def _execute_step(page, step, artifacts_dir, allowed_hosts):
     elif action == "click":
         locator.click(button=step.get("button", "left"), click_count=step.get("click_count", 1), timeout=timeout)
     elif action == "fill":
-        locator.fill(step["value"], timeout=timeout)
+        value = step["value"]
+        match = re.fullmatch(r"\{\{secret:([a-z][a-z0-9_]{1,63})\}\}", value)
+        if match:
+            alias = match.group(1)
+            if alias not in (secrets or {}):
+                raise StepExecutionError(f"Required credential alias '{alias}' is not available in the selected environment.")
+            value = secrets[alias]
+            # Mask credential characters in recorded video and screenshots.
+            locator.evaluate("(element) => { element.style.setProperty('-webkit-text-security', 'disc', 'important'); element.setAttribute('data-browserpilot-secret', 'true'); }")
+        locator.fill(value, timeout=timeout)
     elif action == "select":
         locator.select_option(step["value"], timeout=timeout)
     elif action == "check":
@@ -106,7 +115,7 @@ def _execute_step(page, step, artifacts_dir, allowed_hosts):
     return {}
 
 
-def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, headless=True):
+def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=None, headless=True):
     """Run one immutable test spec in a fresh isolated Chromium context."""
     artifacts_dir = Path(artifacts_dir)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
@@ -179,7 +188,7 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, headless=Tr
                     "video_start_ms": max(0, round((step_started - recording_started) * 1000)),
                 }
                 try:
-                    details = _execute_step(page, step, artifacts_dir, allowed_hosts)
+                    details = _execute_step(page, step, artifacts_dir, allowed_hosts, secrets=secrets)
                     entry.update(details)
                     if security_errors:
                         raise StepExecutionError(security_errors[-1])
