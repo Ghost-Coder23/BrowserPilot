@@ -1,6 +1,8 @@
+from urllib.parse import urlsplit
+
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
@@ -46,7 +48,10 @@ class EnvironmentListCreateView(generics.ListCreateAPIView):
 
     def get_project(self):
         return get_object_or_404(
-            Project.objects.filter(workspace__memberships__user=self.request.user, workspace_id=self.kwargs["workspace_id"]),
+            Project.objects.filter(
+                workspace__memberships__user=self.request.user,
+                workspace_id=self.kwargs["workspace_id"],
+            ),
             pk=self.kwargs["project_id"],
         )
 
@@ -54,4 +59,9 @@ class EnvironmentListCreateView(generics.ListCreateAPIView):
         return ProjectEnvironment.objects.filter(project=self.get_project())
 
     def perform_create(self, serializer):
-        serializer.save(project=self.get_project())
+        project = self.get_project()
+        requested_host = (urlsplit(serializer.validated_data["base_url"]).hostname or "").lower().rstrip(".")
+        allowed_hosts = set(project.allowed_domains.values_list("hostname", flat=True))
+        if requested_host not in allowed_hosts:
+            raise ValidationError({"base_url": "This hostname is not in the project's allowed-domain list."})
+        serializer.save(project=project)
