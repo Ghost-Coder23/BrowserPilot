@@ -212,7 +212,7 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
     </div>
 
     <div className="grid gap-4 sm:grid-cols-3">
-      {[["Total tests", String(tests.length)],["Published", String(tests.filter(test => test.status === "published").length)],["Drafts", String(tests.filter(test => test.status === "draft" || test.status === "published").length)]].map(([label,value]) =>
+      {[["Total tests", String(tests.length)],["Published", String(tests.filter(test => test.current_version_number !== null).length)],["Drafts", String(tests.filter(test => test.status === "draft").length)]].map(([label,value]) =>
         <div key={label} className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className="mt-2 text-2xl font-semibold">{value}</div></div>)}
     </div>
 
