@@ -40,7 +40,7 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
       - name: Run backend tests
-        run: python manage.py test workspaces projects tests_app executions engine
+        run: python manage.py test workspaces projects tests_app executions engine ai_planner
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
       - name: Run real Chromium integration tests
