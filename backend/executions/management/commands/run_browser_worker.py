@@ -1,14 +1,16 @@
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
-from urllib.parse import urlsplit
 
+from engine.executor import execute_test
 from executions.models import ExecutionRun
-from engine.executor import execute_test\nfrom projects.models import ProjectEnvironment, ProjectSecret\nfrom projects.vault import decrypt_secret
+from projects.models import ProjectSecret
+from projects.vault import decrypt_secret
 
 
 class Command(BaseCommand):
@@ -47,18 +49,28 @@ class Command(BaseCommand):
             return run.id
 
     def _execute(self, run_id, headless=True):
-        run = ExecutionRun.objects.select_related("project", "test_version").get(pk=run_id)
+        run = ExecutionRun.objects.select_related("project", "test_version", "environment").get(pk=run_id)
         allowed_hosts = set(run.project.allowed_domains.values_list("hostname", flat=True))
         primary_host = (urlsplit(run.project.application_url).hostname or "").lower().rstrip(".")
         if primary_host:
             allowed_hosts.add(primary_host)
-        environment = run.environment or run.project.environments.filter(is_default=True).first()\n        secrets = {}\n        if environment:\n            secrets = {item.name: decrypt_secret(item.encrypted_value) for item in ProjectSecret.objects.filter(environment=environment)}\n        start_url = environment.base_url if environment else run.project.application_url\n        artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
+        environment = run.environment or run.project.environments.filter(is_default=True).first()
+        start_url = environment.base_url if environment else run.project.application_url
+        artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
         try:
+            # Decrypt only inside the worker process and only for this run's environment.
+            secrets = {}
+            if environment:
+                secrets = {
+                    item.name: decrypt_secret(item.encrypted_value)
+                    for item in ProjectSecret.objects.filter(environment=environment)
+                }
             result = execute_test(
                 spec=run.test_version.spec,
                 allowed_hosts=allowed_hosts,
                 artifacts_dir=artifacts_dir,
-                start_url=run.project.application_url,
+                start_url=start_url,
+                secrets=secrets,
                 headless=headless,
             )
             run.result = result
@@ -68,7 +80,8 @@ class Command(BaseCommand):
                 run.error_message = failed.get("error", "Browser execution failed.")
         except Exception as exc:
             run.status = ExecutionRun.Status.FAILED
-            run.error_message = str(exc)[:2000]
+            # Do not include exception text from secret resolution or browser input in persisted errors.
+            run.error_message = "Browser execution failed. Check worker logs for a redacted diagnostic."
             run.result = {"status": "failed", "steps": [], "artifact_names": []}
         run.finished_at = timezone.now()
         run.save(update_fields=["result", "status", "error_message", "finished_at"])
