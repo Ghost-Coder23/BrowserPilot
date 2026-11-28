@@ -64,6 +64,8 @@ class PublishTestView(WorkspaceTestMixin, APIView):
         version = TestVersion.objects.create(
             test_case=test_case,
             number=(latest.number + 1) if latest else 1,
+            title=test_case.title,
+            description=test_case.description,
             spec=spec,
             published_by=request.user,
         )
