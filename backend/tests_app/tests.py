@@ -46,7 +46,9 @@ class TestAuthoringApiTests(TestCase):
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id).title, "Login workflow")
 
         changed = {**VALID_SPEC, "steps": [VALID_SPEC["steps"][0]]}
-        updated = self.client.patch(f"{self.url}{test_id}/", {"draft_spec": changed}, format="json")
+        updated = self.client.patch(f"{self.url}{test_id}/", {
+            "title": "Updated login workflow", "draft_spec": changed,
+        }, format="json")
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id, number=1).spec, VALID_SPEC)
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id, number=1).title, "Login workflow")
@@ -57,6 +59,7 @@ class TestAuthoringApiTests(TestCase):
         republished = self.client.post(f"{self.url}{test_id}/publish/")
         self.assertEqual(republished.status_code, 201)
         self.assertEqual(republished.data["number"], 2)
+        self.assertEqual(republished.data["title"], "Updated login workflow")
 
     def test_rejects_unsupported_action(self):
         bad = {"schema_version": 1, "steps": [{"id": "bad", "action": "run_javascript"}]}
