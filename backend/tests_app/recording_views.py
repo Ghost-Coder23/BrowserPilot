@@ -1,5 +1,5 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from rest_framework import permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +12,7 @@ from .recording import build_recorded_spec
 
 
 class ImportRecordingView(APIView):
-    permission_classes = [IsWorkspaceMember, CanManageTests]
+    permission_classes = [permissions.IsAuthenticated, IsWorkspaceMember, CanManageTests]
 
     def post(self, request, workspace_id, project_id):
         workspace = get_object_or_404(Workspace.objects.filter(memberships__user=request.user).distinct(), pk=workspace_id)
@@ -24,6 +24,8 @@ class ImportRecordingView(APIView):
         title = request.data.get("title") or f"Recorded workflow - {project.name}"
         if not isinstance(title, str) or not title.strip() or len(title) > 180:
             raise ValidationError({"title": "Title must contain 1 to 180 characters."})
+        if TestCase.objects.filter(project=project, title=title.strip()).exists():
+            raise ValidationError({"title": "A test with this title already exists in the project."})
         test_case = TestCase.objects.create(
             workspace=workspace, project=project, title=title.strip(),
             description="Created from a BrowserPilot browser recording. Review selectors and replace placeholder values before publishing.",
