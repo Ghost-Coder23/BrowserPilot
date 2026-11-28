@@ -15,5 +15,6 @@ urlpatterns = [
     path("api/v1/workspaces/", include("workspaces.urls")),
     path("api/v1/workspaces/<uuid:workspace_id>/projects/<uuid:project_id>/", include("projects.vault_urls")),
     path("api/v1/workspaces/<uuid:workspace_id>/projects/<uuid:project_id>/ai/", include("ai_planner.urls")),
+    path("api/v1/workspaces/<uuid:workspace_id>/projects/<uuid:project_id>/", include("projects.vault_urls")),
     path("api/v1/workspaces/<uuid:workspace_id>/projects/<uuid:project_id>/runs/", include("executions.urls")),
 ]
