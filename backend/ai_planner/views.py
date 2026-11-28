@@ -123,7 +123,7 @@ class AIPlanView(AIProjectMixin, APIView):
             page_context += (
                 f"\nLogin page observed before server-side sign-in: title={login['title']}, "
                 f"url={login['url']}, text={login['text']}, controls={login['controls']}. "
-                "BrowserPilot successfully attempted sign-in using saved credentials for this observation. "
+                "BrowserPilot attempted sign-in using saved credentials for this observation; inspect the final page to determine whether it succeeded. "
                 "The execution run starts in a fresh browser, so include login form fill and submit steps first, "
                 "using the exact secret placeholders, then perform the requested workflow using the authenticated page controls."
             )
