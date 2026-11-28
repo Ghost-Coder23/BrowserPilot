@@ -52,6 +52,7 @@ class ProjectEnvironment(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="environments")
     name = models.CharField(max_length=80)
+    environment_type = models.CharField(max_length=20, choices=Project.Environment.choices, default=Project.Environment.STAGING)
     base_url = models.URLField(max_length=2048)
     is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
