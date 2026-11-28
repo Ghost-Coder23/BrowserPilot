@@ -73,6 +73,12 @@ class ProjectSerializer(serializers.ModelSerializer):
         AllowedDomain.objects.bulk_create([
             AllowedDomain(project=project, hostname=host) for host in domains
         ])
+        ProjectEnvironment.objects.create(
+            project=project,
+            name=project.get_environment_display(),
+            base_url=project.application_url,
+            is_default=True,
+        )
         return project
 
     def update(self, instance, validated_data):
