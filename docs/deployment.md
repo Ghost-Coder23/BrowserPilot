@@ -1,0 +1,87 @@
+# BrowserPilot deployment (single VPS)
+
+This is a **single-server MVP deployment**, not a horizontally scaled SaaS installation. It runs PostgreSQL, the Django API, one sequential Playwright worker and the Next.js frontend. Redis/Celery and WebSockets are not runtime dependencies yet.
+
+## Server expectations
+
+- Ubuntu 22.04/24.04 or another Docker-supported Linux host
+- Docker Engine and the Docker Compose plugin
+- 4 CPU cores and 8 GB RAM recommended for a small internal pilot
+- A domain with HTTPS for normal use
+- At least 30 GB free disk space; browser videos and screenshots accumulate in the media volume
+
+The browser worker is intentionally a single process. Start with one browser task at a time on a small VPS. Do not expose the Django API, PostgreSQL or worker ports publicly.
+
+## Configure secrets
+
+From the repository root on the server:
+
+```bash
+cp .env.production.example .env
+```
+
+Edit `.env` and set:
+- A unique long random `POSTGRES_PASSWORD` (use letters and numbers to avoid URL-encoding problems in the database URL)
+- A unique `DJANGO_SECRET_KEY`
+- `DJANGO_ALLOWED_HOSTS` to include the real BrowserPilot domain
+- A generated Fernet `BROWSERPILOT_VAULT_KEY`
+- `OPENROUTER_API_KEY` only if AI planning should be enabled
+
+Generate Django and vault keys without putting them in Git:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+docker compose run --rm api python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+The second command requires the image to have been built once. Alternatively generate the Fernet key with Python after installing the `cryptography` package. Keep a secure offline backup of the vault key. Losing it makes saved credentials unrecoverable. Never paste secrets into source files, GitHub commits or chat.
+
+## Build and start
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml config
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build
+docker compose --env-file .env -f infra/docker-compose.yml ps
+```
+
+The frontend listens only on `127.0.0.1:3000`. Configure your existing Nginx/reverse proxy to forward the BrowserPilot domain to that address, enable HTTPS, and forward the original `Host` and `X-Forwarded-Proto: https` headers. Do not proxy public traffic directly to the API or database. The API is reachable by the frontend and worker only on the private Compose network.
+
+After the API reports healthy, create the initial owner account:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml exec api python manage.py createsuperuser
+```
+
+Then sign in through the BrowserPilot web interface and create a workspace and project. The Django admin is not required for normal workspace operations.
+
+## Operations
+
+```bash
+# Follow application and worker logs
+docker compose --env-file .env -f infra/docker-compose.yml logs -f api worker frontend
+
+# Restart after changing .env
+docker compose --env-file .env -f infra/docker-compose.yml up -d
+
+# Update to a newer reviewed develop/release commit
+git pull
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build
+
+# Stop without deleting data
+docker compose --env-file .env -f infra/docker-compose.yml down
+```
+
+PostgreSQL, browser evidence and static assets are stored in named Docker volumes. `down -v` deletes those volumes and must not be used as a routine update command. Back up PostgreSQL and the media volume, and keep the vault key backup separate.
+
+## Pilot safety boundary
+
+- Use a dedicated Odoo staging database and a test account with minimum permissions.
+- Use synthetic supplier/product data. Confirming a purchase order is a business action; only test it when the staging database is isolated and the action is explicitly requested.
+- Do not add production credentials or production projects to an unattended trusted workflow.
+- The current application-level URL/DNS checks are not a complete network sandbox. Before allowing untrusted users to submit arbitrary target URLs, enforce host-level outbound firewall rules for browser workers that block loopback, private, link-local, cloud metadata and internal service networks.
+- A user-controlled local/private application requires the future local-agent component; this deployment cannot reach a user's laptop or private LAN safely.
+- Keep the VPS firewall closed except for SSH and HTTPS (and HTTP only for certificate issuance/redirects).
+
+## Current MVP limitations
+
+The dashboard includes prototype/demo data in some areas. One-time tasks currently reuse immutable TestCase/TestVersion records. The worker polls the database and runs one task at a time; there is no distributed queue, worker heartbeat, cancellation, live WebSocket stream, retry scheduler, local agent, MFA/SSO support or self-service registration/password reset. These are follow-up milestones, not features to assume are production-ready.
