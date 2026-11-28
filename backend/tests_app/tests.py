@@ -43,11 +43,13 @@ class TestAuthoringApiTests(TestCase):
         self.assertEqual(published.status_code, 201)
         self.assertEqual(published.data["number"], 1)
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id).spec, VALID_SPEC)
+        self.assertEqual(TestVersion.objects.get(test_case_id=test_id).title, "Login workflow")
 
         changed = {**VALID_SPEC, "steps": [VALID_SPEC["steps"][0]]}
         updated = self.client.patch(f"{self.url}{test_id}/", {"draft_spec": changed}, format="json")
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id, number=1).spec, VALID_SPEC)
+        self.assertEqual(TestVersion.objects.get(test_case_id=test_id, number=1).title, "Login workflow")
         self.assertEqual(updated.data["status"], "draft")
         blocked_delete = self.client.delete(f"{self.url}{test_id}/")
         self.assertEqual(blocked_delete.status_code, 400)
