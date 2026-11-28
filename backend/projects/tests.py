@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 from workspaces.models import Workspace, WorkspaceMembership
-from .models import Project
+from .models import Project, ProjectEnvironment
 
 User = get_user_model()
 
@@ -35,6 +35,29 @@ class ProjectApiTests(TestCase):
         self.client.force_authenticate(self.viewer)
         response = self.client.post(self.url, {"name": "Nope", "application_url": "https://example.com"}, format="json")
         self.assertEqual(response.status_code, 403)
+
+    def test_create_project_creates_default_environment(self):
+        response = self.client.post(self.url, {
+            "name": "QA Portal", "application_url": "https://qa.example.com",
+            "environment": "staging",
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        project = Project.objects.get(id=response.data["id"])
+        environment = ProjectEnvironment.objects.get(project=project)
+        self.assertTrue(environment.is_default)
+        self.assertEqual(environment.base_url, project.application_url)
+
+    def test_owner_can_archive_project(self):
+        project = Project.objects.create(
+            workspace=self.workspace, name="Archive me",
+            application_url="https://archive.example.com", created_by=self.owner,
+        )
+        response = self.client.patch(
+            f"{self.url}{project.id}/", {"status": "archived"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        project.refresh_from_db()
+        self.assertEqual(project.status, "archived")
 
     def test_project_names_unique_per_workspace(self):
         Project.objects.create(workspace=self.workspace, name="Portal", application_url="https://portal.example.com", created_by=self.owner)
