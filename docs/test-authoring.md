@@ -67,6 +67,10 @@ Supported locator strategies: accessible `role`, `label`, `placeholder`, `test_i
 - Archived tests are read-only and cannot be published again.
 - A future execution must pin one exact version ID; it must never execute a moving draft.
 
-## Current milestone boundary
+## Execution milestone
 
-This API and the Test Library UI save and publish definitions. They do not yet launch Playwright, generate steps with an AI provider, record browser actions, or validate a live application. Those are subsequent milestones.
+The local Playwright worker is now available as a separate process. A run request pins an exact published version, creates a queued execution record, and is claimed by `python manage.py run_browser_worker`. The worker launches a fresh Chromium context, executes the validated actions in order, stops on the first failed step, stores a structured result and requested/failure screenshots under `MEDIA_ROOT/browserpilot-runs/{run_id}`, and marks the run passed or failed. Run details and artifact downloads are workspace-authenticated.
+
+The Test Library can queue a run and polls its status while queued/running. Install Chromium with `python -m playwright install chromium` before starting the worker. See [the engine guide](../engine/README.md).
+
+This is a single-process local development worker. Distributed scheduling, worker heartbeats, cancellation, retries, WebSocket streaming, browser video/traces, AI step generation, and autonomous recording remain future work. Network-level egress restrictions are mandatory before running untrusted workloads; the application-level DNS check alone cannot eliminate DNS rebinding races.
