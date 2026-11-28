@@ -29,7 +29,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "id", "name", "description", "application_url", "environment", "status",
             "allowed_domains", "allowed_hosts", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "status", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
 
     def get_allowed_hosts(self, obj):
         return list(obj.allowed_domains.values_list("hostname", flat=True))
