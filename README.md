@@ -25,11 +25,12 @@ BrowserPilot is being built to turn plain-English instructions into real browser
 | Live page observation of visible controls | Implemented |
 | AI one-time task queue | Implemented |
 | AI reusable test draft generation | Implemented |
-| Environment-scoped encrypted credential vault and login placeholders | Implemented |\n| Fresh-session login automation with credential injection | Implemented |\n| Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
+| Environment-scoped encrypted credential vault and login placeholders | Authenticated page observation and fresh-session login replay | Implemented |
+| Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
 | Customer local agent for private apps | Not yet implemented |
 | Live WebSocket streaming, distributed workers and retries | Planned |
 
-The remote observer still starts a fresh isolated browser session. BrowserPilot can now authenticate by filling login forms with environment-scoped encrypted credentials; it does not reuse an existing logged-in browser profile. MFA/SSO and local/private targets need later milestones.
+The observer uses a fresh isolated browser session. When it recognizes a login form and the selected environment has saved credentials, it signs in transiently to inspect the authenticated page. The execution worker repeats sign-in in its own fresh session before running the workflow. Existing browser profiles, MFA/SSO and local/private targets need later milestones.
 
 ## Architecture in use
 
@@ -63,7 +64,8 @@ The selected default is **trusted**: routine, validated workflows can run withou
 
 - Workspace membership and role checks protect API operations and artifacts.
 - Browser navigation and subresource requests are checked against approved project hosts.
-- Page observation does not collect input values, cookies, browser storage or passwords.
+- Page observation never reads input values, passwords, hidden fields, cookies or browser storage; it can fill a recognizable login form with encrypted credentials held server-side.
+- The observer and worker decrypt credentials transiently in backend memory. The AI provider receives only alias names and sanitized page summaries, never credential values.
 - Visible page context is sent to the configured AI provider; use synthetic test data and avoid sensitive pages unless provider data-sharing is permitted.
 - Application-level DNS checks are not a substitute for container/VM network egress restrictions. Browser workers must be isolated from private/internal and metadata networks.
 
