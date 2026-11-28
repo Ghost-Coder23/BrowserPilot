@@ -47,6 +47,11 @@ class TestCaseDetailView(WorkspaceTestMixin, generics.RetrieveUpdateDestroyAPIVi
     serializer_class = TestCaseSerializer
     lookup_url_kwarg = "test_id"
 
+    def perform_update(self, serializer):
+        if self.get_object().status == TestCase.Status.ARCHIVED:
+            raise ValidationError("Archived tests are read-only.")
+        serializer.save()
+
     def perform_destroy(self, instance):
         if instance.versions.exists():
             raise ValidationError("A test with published versions cannot be deleted. Archive it instead.")
@@ -86,3 +91,13 @@ class TestVersionListView(WorkspaceTestMixin, generics.ListAPIView):
         return TestCase.objects.filter(
             workspace=self.get_workspace(), project=self.get_project()
         )
+
+
+
+class ArchiveTestView(WorkspaceTestMixin, APIView):
+    @transaction.atomic
+    def post(self, request, workspace_id, project_id, test_id):
+        test_case = get_object_or_404(self.get_queryset(), pk=test_id)
+        test_case.status = TestCase.Status.ARCHIVED
+        test_case.save(update_fields=["status", "updated_at"])
+        return Response(TestCaseSerializer(test_case).data, status=status.HTTP_200_OK)
