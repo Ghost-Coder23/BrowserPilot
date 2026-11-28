@@ -79,7 +79,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [internal]
+    networks: [internal, proxy]
 
 volumes:
   browserpilot_postgres:
@@ -89,3 +89,7 @@ volumes:
 networks:
   internal:
     driver: bridge
+  proxy:
+    name: browserpilot_proxy
+    driver: bridge
+    internal: true
