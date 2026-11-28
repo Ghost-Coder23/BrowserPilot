@@ -44,6 +44,9 @@ class TestAuthoringApiTests(TestCase):
         updated = self.client.patch(f"{self.url}{test_id}/", {"draft_spec": changed}, format="json")
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(TestVersion.objects.get(test_case_id=test_id, number=1).spec, VALID_SPEC)
+        self.assertEqual(updated.data["status"], "draft")
+        blocked_delete = self.client.delete(f"{self.url}{test_id}/")
+        self.assertEqual(blocked_delete.status_code, 400)
 
         republished = self.client.post(f"{self.url}{test_id}/publish/")
         self.assertEqual(republished.status_code, 201)
