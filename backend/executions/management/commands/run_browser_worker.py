@@ -57,9 +57,9 @@ class Command(BaseCommand):
         environment = run.environment or run.project.environments.filter(is_default=True).first()
         start_url = environment.base_url if environment else run.project.application_url
         artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
+        secrets = {}
         try:
             # Decrypt only inside the worker process and only for this run's environment.
-            secrets = {}
             if environment:
                 secrets = {
                     item.name: decrypt_secret(item.encrypted_value)
@@ -83,6 +83,9 @@ class Command(BaseCommand):
             # Do not include exception text from secret resolution or browser input in persisted errors.
             run.error_message = "Browser execution failed. Check worker logs for a redacted diagnostic."
             run.result = {"status": "failed", "steps": [], "artifact_names": []}
+            self.stderr.write(f"{run.id}: execution failed ({type(exc).__name__}); details redacted.")
+        finally:
+            secrets.clear()
         run.finished_at = timezone.now()
         run.save(update_fields=["result", "status", "error_message", "finished_at"])
         self.stdout.write(f"{run.id}: {run.status}")
