@@ -1,0 +1,104 @@
+"""Live application observation for the BrowserPilot AI planner.
+
+Only fixed, read-only DOM inspection code runs in the page. Model output is never
+executed as JavaScript.
+"""
+import re
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+from .security import TargetBlocked, validate_request_target
+
+
+class ObservationError(RuntimeError):
+    pass
+
+
+EMAIL_RE = re.compile(r"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b")
+TOKEN_RE = re.compile(r"(?i)\\b(?:bearer\\s+)[A-Za-z0-9._~+/=-]{12,}")
+LONG_SECRET_RE = re.compile(r"\\b[A-Za-z0-9_-]{32,}\\b")
+
+
+def _redact(text):
+    text = EMAIL_RE.sub("[redacted-email]", text or "")
+    text = TOKEN_RE.sub("[redacted-token]", text)
+    return LONG_SECRET_RE.sub("[redacted-value]", text)
+
+
+def observe_page(start_url, allowed_hosts, timeout_ms=25000):
+    """Open the configured project URL and return a sanitized visible UI summary."""
+    allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts if host}
+    try:
+        validate_request_target(start_url, allowed_hosts)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            page = context.new_page()
+
+            def guard_request(route):
+                try:
+                    validate_request_target(route.request.url, allowed_hosts)
+                    route.continue_()
+                except TargetBlocked:
+                    route.abort("blockedbyclient")
+
+            page.route("**/*", guard_request)
+            page.goto(start_url, wait_until="domcontentloaded", timeout=timeout_ms)
+            page.locator("body").wait_for(state="visible", timeout=timeout_ms)
+            title = page.title()
+            current_url = page.url
+            body_text = page.locator("body").inner_text(timeout=timeout_ms)
+            controls = page.locator(
+                "button, a, input, select, textarea, [role='button'], "
+                "[role='link'], [role='menuitem'], [role='tab']"
+            ).evaluate_all("""elements => elements.slice(0, 120).map((element, index) => {
+                const style = window.getComputedStyle(element);
+                const rect = element.getBoundingClientRect();
+                const visible = style.display !== "none" && style.visibility !== "hidden" &&
+                    rect.width > 0 && rect.height > 0;
+                if (!visible) return null;
+                const tag = element.tagName.toLowerCase();
+                const role = element.getAttribute("role") ||
+                    (tag === "a" ? "link" : tag === "button" ? "button" :
+                    tag === "textarea" ? "textbox" :
+                    tag === "select" ? "combobox" :
+                    tag === "input" ? (element.type === "checkbox" ? "checkbox" :
+                    element.type === "radio" ? "radio" : "textbox") : "control");
+                const labels = element.labels ? Array.from(element.labels).map(label => label.innerText).join(" ") : "";
+                const name = element.getAttribute("aria-label") || labels ||
+                    element.innerText || element.getAttribute("title") ||
+                    element.getAttribute("placeholder") || "";
+                return {
+                    index,
+                    tag,
+                    role,
+                    name: String(name).replace(/\\s+/g, " ").trim().slice(0, 160),
+                    placeholder: (element.getAttribute("placeholder") || "").slice(0, 120),
+                    input_type: tag === "input" ? (element.type || "text") : "",
+                    disabled: Boolean(element.disabled || element.getAttribute("aria-disabled") === "true")
+                };
+            }).filter(Boolean)""")
+            context.close()
+            browser.close()
+    except Exception as exc:
+        raise ObservationError(str(exc)[:600]) from exc
+
+    parsed = urlsplit(current_url)
+    safe_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    clean_controls = []
+    for item in controls:
+        if item.get("input_type") in {"password", "hidden"}:
+            item["name"] = "[sensitive field]"
+            item["placeholder"] = ""
+        item["name"] = _redact(item.get("name", ""))
+        item["placeholder"] = _redact(item.get("placeholder", ""))
+        clean_controls.append(item)
+    return {
+        "title": _redact(title)[:200],
+        "url": safe_url,
+        "text": _redact(body_text)[:10000],
+        "controls": clean_controls,
+        "control_count": len(clean_controls),
+        "observation": "Read-only visible page inspection. Form values and credentials were not collected.",
+    }
