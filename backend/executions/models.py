@@ -16,6 +16,7 @@ class ExecutionRun(models.Model):
     project = models.ForeignKey("projects.Project", on_delete=models.CASCADE, related_name="execution_runs")
     test_case = models.ForeignKey("tests_app.TestCase", on_delete=models.PROTECT, related_name="execution_runs")
     test_version = models.ForeignKey("tests_app.TestVersion", on_delete=models.PROTECT, related_name="execution_runs")
+    environment = models.ForeignKey("projects.ProjectEnvironment", on_delete=models.PROTECT, null=True, blank=True, related_name="execution_runs")
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_execution_runs")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
     result = models.JSONField(default=dict, blank=True)
