@@ -55,6 +55,17 @@ class AIPlanSchemaTests(TestCase):
         self.assertEqual([item["step_id"] for item in sensitive], ["send-email"])
         self.assertEqual(sensitive[0]["risk"], "high")
 
+    def test_opaque_css_click_is_not_allowed_under_trusted_execution(self):
+        sensitive = classify_sensitive_steps([{
+            "id": "opaque-click",
+            "action": "click",
+            "locator": {"strategy": "css", "value": ".o_form_button_confirm"},
+        }])
+        self.assertEqual(sensitive[0]["risk"], "unknown")
+        allowed, reason = trusted_execution_check("Click the button", sensitive, "staging")
+        self.assertFalse(allowed)
+        self.assertIn("semantic locator", reason)
+
     def test_plan_cannot_navigate_to_unapproved_host(self):
         with self.assertRaises(Exception):
             validate_plan({
