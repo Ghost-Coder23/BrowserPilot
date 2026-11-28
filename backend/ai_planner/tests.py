@@ -7,7 +7,7 @@ from executions.models import ExecutionRun
 from projects.models import Project, ProjectEnvironment, ProjectSecret
 from workspaces.models import Workspace, WorkspaceMembership
 
-from .schemas import trusted_execution_check, validate_plan
+from .schemas import classify_sensitive_steps, trusted_execution_check, validate_plan
 
 User = get_user_model()
 
@@ -36,6 +36,24 @@ class AIPlanSchemaTests(TestCase):
         }, self.project)
         self.assertEqual(len(result["sensitive_steps"]), 1)
         self.assertEqual(result["sensitive_steps"][0]["step_id"], "confirm-order")
+
+    def test_email_login_field_is_not_misclassified_as_an_email_action(self):
+        steps = [
+            {
+                "id": "fill-email",
+                "action": "fill",
+                "locator": {"strategy": "label", "value": "Email"},
+                "value": "{{secret:odoo_username}}",
+            },
+            {
+                "id": "send-email",
+                "action": "click",
+                "locator": {"strategy": "role", "value": "button", "name": "Email Supplier"},
+            },
+        ]
+        sensitive = classify_sensitive_steps(steps)
+        self.assertEqual([item["step_id"] for item in sensitive], ["send-email"])
+        self.assertEqual(sensitive[0]["risk"], "high")
 
     def test_plan_cannot_navigate_to_unapproved_host(self):
         with self.assertRaises(Exception):
