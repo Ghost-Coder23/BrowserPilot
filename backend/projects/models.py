@@ -64,3 +64,22 @@ class ProjectEnvironment(models.Model):
 
     def __str__(self):
         return f"{self.project.name} / {self.name}"
+
+
+class ProjectSecret(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    environment = models.ForeignKey(ProjectEnvironment, on_delete=models.CASCADE, related_name="secrets")
+    name = models.CharField(max_length=64)
+    encrypted_value = models.BinaryField()
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="updated_browserpilot_secrets")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["environment", "name"], name="unique_secret_name_per_environment")
+        ]
+
+    def __str__(self):
+        return f"{self.environment} / {self.name}"
