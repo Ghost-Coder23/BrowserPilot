@@ -67,3 +67,25 @@ Run `python manage.py run_browser_worker` as a separate process. It polls queued
 - `POST /api/v1/workspaces/{workspace_id}/projects/{project_id}/ai/execute/` — validate and queue a one-time task.
 
 The observer starts a fresh unauthenticated session. It does not reuse user browser cookies or retrieve credentials. See [AI execution documentation](../docs/ai-execution.md).
+
+
+## Environment credential vault
+
+Credentials are stored per **project environment** (for example, separate Staging and Production credentials). The API encrypts values with Fernet authenticated encryption; list responses expose only alias names and timestamps. The encryption key is supplied through `BROWSERPILOT_VAULT_KEY` and must be kept outside the database, repository, and frontend.
+
+Generate a key with:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Set the same key in the API and worker environments. Losing it makes stored credentials unrecoverable. Back it up securely and rotate through a planned re-encryption procedure, not by simply replacing the key.
+
+Credential API (workspace owner/admin/developer):
+- `GET /api/v1/workspaces/{workspace_id}/projects/{project_id}/environments/{environment_id}/secrets/` — list metadata only.
+- `POST` to the same URL with JSON `{"name":"odoo_username","value":"..." }` — create or replace a credential.
+- `DELETE /api/v1/workspaces/{workspace_id}/projects/{project_id}/environments/{environment_id}/secrets/{secret_id}/` — delete a credential.
+
+Use lowercase aliases such as `odoo_username` and `odoo_password`. AI plans may refer to them as `{{secret:odoo_username}}` and `{{secret:odoo_password}}` in a `fill` step. Values are decrypted only inside the worker, filled at runtime, and masked with Chromium text-security styling in the recorded page. Secret placeholders—not plaintext—are stored in immutable test versions.
+
+The worker must receive the same `BROWSERPILOT_VAULT_KEY` as the API. Configure the key before using the vault; do not use a development key in production.
