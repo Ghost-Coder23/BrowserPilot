@@ -51,7 +51,9 @@ class AIPlanSchemaTests(TestCase):
             }, self.project)
 
     @patch("ai_planner.views.generate_plan")
-    def test_plan_endpoint_returns_trusted_policy_and_sensitive_gate(self, generate_plan):
+    @patch("ai_planner.views.observe_page")
+    def test_plan_endpoint_returns_trusted_policy_and_sensitive_gate(self, observe_page, generate_plan):
+        observe_page.return_value = {"title": "Purchases", "url": "https://erp.example.com/web", "text": "Purchase Orders", "controls": [], "control_count": 0}
         generate_plan.return_value = {
             "summary": "Create and confirm a purchase order",
             "questions": [],
