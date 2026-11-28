@@ -39,4 +39,4 @@ Every browser HTTP(S) request is checked against the project's exact hostname al
 
 Screenshots may contain application data. Store the local artifact directory securely and use test accounts and synthetic data. Artifact downloads require workspace authentication.
 
-The first worker is a single-process development worker. It does not yet provide distributed scheduling, live WebSocket updates, browser video/traces, cancellation, retries, or worker heartbeats.
+The first worker is a single-process development worker. The first worker is single-process and does not yet provide distributed scheduling, live WebSocket updates, cancellation, retries, worker heartbeats, or authenticated customer session reuse. Browser video, visible pointer/click overlay and screenshots are recorded automatically for executions.
