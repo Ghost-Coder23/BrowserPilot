@@ -25,11 +25,11 @@ BrowserPilot is being built to turn plain-English instructions into real browser
 | Live page observation of visible controls | Implemented |
 | AI one-time task queue | Implemented |
 | AI reusable test draft generation | Implemented |
-| Authenticated browser session / credential vault | Not yet implemented |
+| Environment-scoped encrypted credential vault and login placeholders | Implemented |\n| Fresh-session login automation with credential injection | Implemented |\n| Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
 | Customer local agent for private apps | Not yet implemented |
 | Live WebSocket streaming, distributed workers and retries | Planned |
 
-The current remote observer starts a fresh unauthenticated browser session. It can inspect public application pages and login screens, but it cannot yet reuse an existing Odoo/Django login session or safely retrieve stored credentials. Local/private targets need the future local-agent workflow.
+The remote observer still starts a fresh isolated browser session. BrowserPilot can now authenticate by filling login forms with environment-scoped encrypted credentials; it does not reuse an existing logged-in browser profile. MFA/SSO and local/private targets need later milestones.
 
 ## Architecture in use
 
