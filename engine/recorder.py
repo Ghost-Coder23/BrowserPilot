@@ -11,6 +11,7 @@ CAPTURE_SCRIPT = r"""
   if (window.__browserpilotRecorderInstalled) return;
   window.__browserpilotRecorderInstalled = true;
   window.__browserpilotEvents = [];
+  window.__browserpilotDocumentId = String(Date.now()) + '-' + String(Math.random());
   const push = (event) => {
     if (window.__browserpilotEvents.length < 500) window.__browserpilotEvents.push({ ...event, at: Date.now(), url: location.href });
   };
@@ -80,6 +81,7 @@ class BrowserRecorder:
         self.allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts}
         self.max_events = min(max(int(max_events), 1), 250)
         self._seen = 0
+        self._document_id = None
         self._emitted = 0
         self._security_errors = []
         page.route("**/*", self._guard_request)
@@ -95,9 +97,11 @@ class BrowserRecorder:
             route.abort("blockedbyclient")
 
     def drain(self):
-        events = self.page.evaluate("() => (window.__browserpilotEvents || []).slice(0, 500)")
-        if len(events) < self._seen:
-            self._seen = 0  # A full navigation creates a fresh document event buffer.
+        snapshot = self.page.evaluate("() => ({documentId: window.__browserpilotDocumentId || null, events: (window.__browserpilotEvents || []).slice(0, 500)})")
+        events = snapshot['events']
+        if snapshot['documentId'] != self._document_id:
+            self._document_id = snapshot['documentId']
+            self._seen = 0
         new_events = events[self._seen:]
         if self._security_errors:
             raise TargetBlocked(self._security_errors[-1])
