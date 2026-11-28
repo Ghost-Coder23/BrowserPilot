@@ -18,10 +18,14 @@ def classify_sensitive_steps(steps):
             step.get("action", ""), locator.get("name", ""), locator.get("value", ""),
             step.get("expected", ""), step.get("value", ""), step.get("name", ""),
         ))
-        if HIGH_RISK.search(searchable):
+        high_match = HIGH_RISK.search(searchable)
+        medium_match = MEDIUM_RISK.search(searchable)
+        if high_match:
             risk = "high"
-        elif MEDIUM_RISK.search(searchable):
+            trigger = high_match.group(1).lower()
+        elif medium_match:
             risk = "medium"
+            trigger = medium_match.group(1).lower()
         else:
             continue
         sensitive.append({
@@ -29,6 +33,7 @@ def classify_sensitive_steps(steps):
             "index": index,
             "action": step["action"],
             "risk": risk,
+            "trigger": trigger,
             "reason": (
                 "This action can move money, remove records, cancel work or contact external parties."
                 if risk == "high" else
