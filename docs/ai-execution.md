@@ -33,7 +33,7 @@ The workspace's selected policy is `trusted`: routine workflows can be queued
 without per-step confirmation when the project is active and the plan passes
 validation. This first release applies additional restrictions:
 
-- Explicitly requested confirm/approve/validate/post/submit actions can run
+- Explicitly requested create/save/confirm/approve/validate/post/submit actions can run
   unattended in development and staging.
 - A business-commit action that was not explicitly requested is blocked.
 - Payment, refund, delete, remove, cancel, send, email, transfer and withdrawal
