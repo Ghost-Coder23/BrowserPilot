@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
+from unittest.mock import patch
 
 from projects.models import Project
 from workspaces.models import Workspace, WorkspaceMembership
@@ -47,6 +48,30 @@ class AIPlanSchemaTests(TestCase):
                 "summary": "Run code", "questions": [],
                 "steps": [{"id": "unsafe", "action": "run_javascript", "code": "alert(1)"}],
             }, self.project)
+
+    @patch("ai_planner.views.generate_plan")
+    def test_plan_endpoint_returns_trusted_policy_and_sensitive_gate(self, generate_plan):
+        generate_plan.return_value = {
+            "summary": "Create and confirm a purchase order",
+            "questions": [],
+            "steps": [
+                {"id": "open-purchases", "action": "click",
+                 "locator": {"strategy": "role", "value": "link", "name": "Purchases"}},
+                {"id": "confirm-order", "action": "click",
+                 "locator": {"strategy": "role", "value": "button", "name": "Confirm Order"}},
+            ],
+        }
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
+            {"instruction": "Open Purchases and confirm a purchase order", "mode": "task"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["approval_policy"], "trusted")
+        self.assertFalse(response.data["automatic_execution_allowed"])
+        self.assertEqual(response.data["sensitive_steps"][0]["step_id"], "confirm-order")
 
     def test_plan_endpoint_requires_workspace_access(self):
         client = APIClient()
