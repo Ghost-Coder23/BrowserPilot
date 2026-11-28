@@ -24,7 +24,6 @@ class Migration(migrations.Migration):
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 ("created_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="created_test_cases", to=settings.AUTH_USER_MODEL)),
                 ("project", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="test_cases", to="projects.project")),
-                ("current_version", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="current_for", to="browser_tests.testversion")),
                 ("workspace", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="test_cases", to="workspaces.workspace")),
             ],
             options={"ordering": ["-updated_at"]},
@@ -40,6 +39,11 @@ class Migration(migrations.Migration):
                 ("test_case", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="versions", to="browser_tests.testcase")),
             ],
             options={"ordering": ["-number"]},
+        ),
+        migrations.AddField(
+            model_name="testcase",
+            name="current_version",
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="current_for", to="browser_tests.testversion"),
         ),
         migrations.AddConstraint(
             model_name="testcase",
