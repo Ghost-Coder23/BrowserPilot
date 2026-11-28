@@ -38,14 +38,14 @@ class Migration(migrations.Migration):
                 ("spec", models.JSONField()),
                 ("published_at", models.DateTimeField(auto_now_add=True)),
                 ("published_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="published_test_versions", to=settings.AUTH_USER_MODEL)),
-                ("test_case", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="versions", to="browser_tests.testcase")),
+                ("test_case", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="versions", to="tests_app.testcase")),
             ],
             options={"ordering": ["-number"]},
         ),
         migrations.AddField(
             model_name="testcase",
             name="current_version",
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="current_for", to="browser_tests.testversion"),
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="current_for", to="tests_app.testversion"),
         ),
         migrations.AddConstraint(
             model_name="testcase",
