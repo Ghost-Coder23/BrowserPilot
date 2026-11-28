@@ -17,12 +17,12 @@ class ChromiumRecorderIntegrationTests(unittest.TestCase):
 
     def test_records_semantic_click_and_redacted_fill(self):
         page = self.browser.new_page()
-        recorder = BrowserRecorder(page, allowed_hosts={"example.com"})
         page.set_content("""
             <label for="username">Username</label>
             <input id="username" />
             <button type="button">Continue</button>
         """)
+        recorder = BrowserRecorder(page, allowed_hosts={"example.com"})
         page.get_by_label("Username").fill("private-value")
         page.get_by_role("button", name="Continue").click()
         steps = recorder.drain()
