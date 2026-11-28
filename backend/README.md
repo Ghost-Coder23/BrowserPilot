@@ -49,7 +49,7 @@ The API rejects obvious localhost/private IP targets and stores an explicit host
 ## Tests
 
 ```bash
-python manage.py test workspaces projects tests_app executions engine
+python manage.py test workspaces projects tests_app executions engine ai_planner
 python manage.py check
 ```
 
