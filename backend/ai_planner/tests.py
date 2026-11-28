@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 from unittest.mock import patch
 
 from executions.models import ExecutionRun
-from projects.models import Project
+from projects.models import Project, ProjectEnvironment
 from workspaces.models import Workspace, WorkspaceMembership
 
 from .schemas import trusted_execution_check, validate_plan
@@ -21,6 +21,7 @@ class AIPlanSchemaTests(TestCase):
             workspace=self.workspace, name="ERP", application_url="https://erp.example.com",
             created_by=self.user,
         )
+        ProjectEnvironment.objects.create(project=self.project, name="Staging", base_url=self.project.application_url, is_default=True)
 
     def test_valid_plan_and_sensitive_action_classification(self):
         result = validate_plan({
