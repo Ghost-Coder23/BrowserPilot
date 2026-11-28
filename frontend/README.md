@@ -1,13 +1,12 @@
 # BrowserPilot Frontend
 
-Next.js 15 application using TypeScript, Tailwind CSS, and Lucide icons.
+Next.js dashboard for BrowserPilot.
 
-## Requirements
+## Local development
 
-- Node.js 20.9 or later
-- npm
-
-## Run locally
+1. Start the Django API from `backend/` (see the backend README).
+2. Copy `.env.example` to `.env.local` and set `DJANGO_API_URL` to an address reachable by the Next.js server.
+3. Install and start the frontend:
 
 ```bash
 npm install
@@ -16,13 +15,18 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Current state
+## Authentication
 
-The first dashboard shell is a visual prototype. Its charts, test counts, execution rows, and workspace identity are illustrative placeholders. The Django API, authentication, real-time execution feed, and provider settings will be integrated in later milestones.
+The browser never receives Django JWT values. The Next.js route handlers store access and refresh tokens in HttpOnly, SameSite=Lax cookies and proxy approved API paths to Django. Set HTTPS in production so cookies are Secure. The backend URL is server-only and must not use a `NEXT_PUBLIC_` variable.
 
-## Quality checks
+Accounts are currently provisioned by an administrator through Django admin. Self-service registration and password reset are not exposed.
 
-```bash
-npm run typecheck
-npm run build
-```
+## Connected features
+
+- Login and logout.
+- Refresh-token rotation and refresh-token revocation.
+- Workspace listing and creation.
+- Workspace-scoped project listing and creation.
+- Project environment and allowed-host display.
+
+Other dashboard sections still contain illustrative prototype data. Browser execution is not implemented.
