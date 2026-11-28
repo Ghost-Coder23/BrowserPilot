@@ -69,13 +69,18 @@ Supported locator strategies: accessible `role`, `label`, `placeholder`, `test_i
 
 ## Execution milestone
 
-The local Playwright worker is now available as a separate process. A run request pins an exact published version, creates a queued execution record, and is claimed by `python manage.py run_browser_worker`. The worker launches a fresh Chromium context, executes the validated actions in order, stops on the first failed step, stores a structured result and requested/failure screenshots under `MEDIA_ROOT/browserpilot-runs/{run_id}`, and marks the run passed or failed. Run details and artifact downloads are workspace-authenticated.
+The local Playwright worker is now available as a separate process. A run request pins an exact published version, creates a queued execution record, and is claimed by `python manage.py run_browser_worker`. The worker launches a fresh Chromium context, executes the validated actions in order, stops on the first failed step, stores a structured result, requested/failure screenshots, and a full-session WebM video under `MEDIA_ROOT/browserpilot-runs/{run_id}`, and marks the run passed or failed. Video capture starts automatically for every execution; the saved `execution.webm` is included in the run's artifact list. Run details and artifact downloads are workspace-authenticated.
 
 The Test Library can queue a run and polls its status while queued/running. Install Chromium with `python -m playwright install chromium` before starting the worker. See [the engine guide](../engine/README.md).
 
-This is a single-process local development worker. Distributed scheduling, worker heartbeats, cancellation, retries, WebSocket streaming, browser video/traces, AI step generation, and autonomous recording remain future work. Network-level egress restrictions are mandatory before running untrusted workloads; the application-level DNS check alone cannot eliminate DNS rebinding races.
+This is a single-process local development worker. Distributed scheduling, worker heartbeats, cancellation, retries, WebSocket streaming, browser traces, AI step generation, and autonomous recording remain future work. Network-level egress restrictions are mandatory before running untrusted workloads; the application-level DNS check alone cannot eliminate DNS rebinding races.
 
 
 ## Browser recording foundation
 
 The Playwright recording engine and recording-import endpoint are now implemented. See [Browser Recording](browser-recording.md) for supported captured actions, privacy behavior, allowlist enforcement and the draft import API. This is the recording core only: a hosted interactive browser session and dashboard recording controls are still required before end users can record directly inside BrowserPilot.
+
+
+## Execution video evidence
+
+Every Playwright execution records the Chromium viewport (1440×900) to a WebM video using Playwright's native context video recorder. The worker closes the browser context before finalizing the video as `execution.webm`; the filename is included in `result.artifact_names`. The authenticated execution artifact endpoint serves `video/webm` and supports HTTP byte-range requests so browser players can seek. Video is retained alongside screenshots under the run-specific media directory. Treat recordings as sensitive evidence: application content visible in the browser may contain customer data, so access remains workspace-authenticated and retention controls are required before production rollout.
