@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from django.conf import settings
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
@@ -85,7 +85,33 @@ class ExecutionArtifactView(WorkspaceExecutionMixin, APIView):
         if not artifact_path.is_file():
             raise Http404
         content_type = "video/webm" if artifact_path.suffix.lower() == ".webm" else "image/png"
-        response = FileResponse(artifact_path.open("rb"), content_type=content_type, filename=filename)
-        if content_type.startswith("video/"):
+        if content_type == "video/webm":
+            file_size = artifact_path.stat().st_size
+            range_header = request.headers.get("Range")
+            if range_header:
+                try:
+                    unit, value = range_header.split("=", 1)
+                    if unit != "bytes" or "," in value:
+                        raise ValueError
+                    start_text, end_text = value.split("-", 1)
+                    if start_text:
+                        start = int(start_text)
+                        end = min(int(end_text), file_size - 1) if end_text else file_size - 1
+                    else:
+                        length = int(end_text)
+                        start, end = max(file_size - length, 0), file_size - 1
+                    if start < 0 or end < start or start >= file_size:
+                        raise ValueError
+                except (ValueError, TypeError):
+                    return HttpResponse(status=416, headers={"Content-Range": f"bytes */{file_size}"})
+                with artifact_path.open("rb") as video_file:
+                    video_file.seek(start)
+                    payload = video_file.read(end - start + 1)
+                response = HttpResponse(payload, status=206, content_type=content_type)
+                response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+                response["Content-Length"] = str(len(payload))
+            else:
+                response = FileResponse(artifact_path.open("rb"), content_type=content_type, filename=filename)
             response["Accept-Ranges"] = "bytes"
-        return response
+            return response
+        return FileResponse(artifact_path.open("rb"), content_type=content_type, filename=filename)
