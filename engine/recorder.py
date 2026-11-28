@@ -79,12 +79,27 @@ class BrowserRecorder:
         self.max_events = min(max(int(max_events), 1), 250)
         self._seen = 0
         self._emitted = 0
+        self._security_errors = []
+        page.route("**/*", self._guard_request)
         page.add_init_script(CAPTURE_SCRIPT)
         page.evaluate(CAPTURE_SCRIPT)
 
+    def _guard_request(self, route):
+        try:
+            from .security import validate_request_target
+            validate_request_target(route.request.url, self.allowed_hosts)
+            route.continue_()
+        except TargetBlocked as exc:
+            self._security_errors.append(str(exc))
+            route.abort("blockedbyclient")
+
     def drain(self):
         events = self.page.evaluate("() => (window.__browserpilotEvents || []).slice(0, 500)")
+        if len(events) < self._seen:
+            self._seen = 0  # A full navigation creates a fresh document event buffer.
         new_events = events[self._seen:]
+        if self._security_errors:
+            raise TargetBlocked(self._security_errors[-1])
         self._seen = len(events)
         steps = []
         for event in new_events:
