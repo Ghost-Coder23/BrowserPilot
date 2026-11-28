@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-browserpilot}
+      POSTGRES_USER: ${POSTGRES_USER:-browserpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+    volumes:
+      - browserpilot_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-browserpilot} -d ${POSTGRES_DB:-browserpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/backend.Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-browserpilot}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-browserpilot}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      BROWSERPILOT_MEDIA_ROOT: /app/backend/media
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py collectstatic --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 120"
+    volumes:
+      - browserpilot_media:/app/backend/media
+      - browserpilot_static:/app/backend/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks: [internal]
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/backend.Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-browserpilot}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-browserpilot}
+      BROWSERPILOT_MEDIA_ROOT: /app/backend/media
+    command: ["python", "manage.py", "run_browser_worker", "--poll-interval", "3"]
+    volumes:
+      - browserpilot_media:/app/backend/media
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+      args:
+        DJANGO_API_URL: http://api:8000
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      DJANGO_API_URL: http://api:8000
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+volumes:
+  browserpilot_postgres:
+  browserpilot_media:
+  browserpilot_static:
+
+networks:
+  internal:
+    driver: bridge
