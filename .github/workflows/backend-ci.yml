@@ -36,6 +36,6 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
       - name: Run tests
-        run: python manage.py test workspaces projects tests_app
+        run: python manage.py test workspaces projects tests_app executions engine
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-secret
