@@ -17,7 +17,7 @@ STEP_KEYS = {
     "hover": {"id", "action", "locator", "timeout_ms"},
     "press": {"id", "action", "locator", "key", "timeout_ms"},
     "scroll": {"id", "action", "direction", "amount", "x", "y", "timeout_ms"},
-    "wait": {"id", "action", "condition", "locator", "timeout_ms"},
+    "wait": {"id", "action", "condition", "locator", "expected", "state", "timeout_ms"},
     "assert_visible": {"id", "action", "locator", "timeout_ms"},
     "assert_text": {"id", "action", "locator", "expected", "exact", "timeout_ms"},
     "assert_url": {"id", "action", "expected", "timeout_ms"},
@@ -93,6 +93,10 @@ def validate_test_spec(value):
                 raise serializers.ValidationError({prefix: "Unsupported wait condition."})
             if step["condition"] in {"visible", "hidden"}:
                 _validate_locator(step.get("locator"), prefix)
+            if step["condition"] == "url" and not isinstance(step.get("expected"), str):
+                raise serializers.ValidationError({prefix: "URL waits require expected text."})
+            if step["condition"] == "load_state" and step.get("state", "load") not in {"load", "domcontentloaded", "networkidle"}:
+                raise serializers.ValidationError({prefix: "Unsupported load state."})
         if action in {"assert_text", "assert_url", "assert_value"} and not isinstance(step.get("expected"), str):
             raise serializers.ValidationError({prefix: f"{action} requires expected text."})
         if action == "assert_text" and "exact" in step and not isinstance(step["exact"], bool):
