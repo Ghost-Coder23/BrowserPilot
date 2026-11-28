@@ -1,0 +1,9 @@
+from django.urls import path
+from .views import TestCaseDetailView, TestCaseListCreateView, PublishTestView, TestVersionListView
+
+urlpatterns = [
+    path("", TestCaseListCreateView.as_view(), name="test-list-create"),
+    path("<uuid:test_id>/", TestCaseDetailView.as_view(), name="test-detail"),
+    path("<uuid:test_id>/publish/", PublishTestView.as_view(), name="test-publish"),
+    path("<uuid:test_id>/versions/", TestVersionListView.as_view(), name="test-versions"),
+]
