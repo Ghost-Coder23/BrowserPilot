@@ -2,7 +2,7 @@ import os
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
 from projects.models import Project, ProjectEnvironment, ProjectSecret
@@ -26,7 +26,7 @@ class CredentialVaultTests(TestCase):
             workspace=self.workspace, name="ERP", application_url="https://erp.example.com",
             created_by=self.user,
         )
-        self.environment = self.project.environments.get(is_default=True)
+        self.environment = ProjectEnvironment.objects.create(project=self.project, name="Staging", base_url=self.project.application_url, is_default=True)
         self.client = APIClient()
         self.client.force_authenticate(self.user)
         self.url = (
