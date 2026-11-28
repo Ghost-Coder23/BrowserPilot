@@ -8,3 +8,13 @@ class PlanRequestSerializer(serializers.Serializer):
 
     def validate_instruction(self, value):
         return value.strip()
+
+
+class ExecuteTaskSerializer(serializers.Serializer):
+    instruction = serializers.CharField(min_length=8, max_length=6000)
+    summary = serializers.CharField(min_length=1, max_length=180)
+    spec = serializers.JSONField()
+    page_context = serializers.CharField(required=False, allow_blank=True, max_length=20000)
+
+    def validate_instruction(self, value):
+        return value.strip()
