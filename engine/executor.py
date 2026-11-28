@@ -124,6 +124,8 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
     started = time.monotonic()
     status = "passed"
     browser = None
+    context = None
+    video = None
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=headless)
@@ -216,14 +218,6 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                     except Exception:
                         pass
                     break
-            context.close()
-            if video:
-                video_path = Path(video.path())
-                if video_path.is_file():
-                    final_video = artifacts_dir / "execution.webm"
-                    if video_path != final_video:
-                        video_path.replace(final_video)
-            browser.close()
     except Exception as exc:
         status = "failed"
         if not steps or steps[-1]["status"] == "passed":
@@ -236,6 +230,23 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                 "url": "",
             })
     finally:
+        # Playwright finalizes WebM only after the recording context is closed.
+        # Keep this in finally so launch/navigation/step failures still preserve video.
+        if context:
+            try:
+                context.close()
+            except Exception:
+                pass
+        if video:
+            try:
+                video_path = Path(video.path())
+                if video_path.is_file():
+                    final_video = artifacts_dir / "execution.webm"
+                    if video_path != final_video:
+                        video_path.replace(final_video)
+            except Exception:
+                # Preserve the execution result even if video finalization itself fails.
+                pass
         if browser:
             try:
                 browser.close()
