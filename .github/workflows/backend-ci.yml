@@ -34,7 +34,7 @@ jobs:
       - name: Django system checks
         run: python manage.py check
         env:
-          DJANGO_SECRET_KEY: ci-only-not-a-secret
+          DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-automated-tests-and-never-for-deployment-1234567890\n          BROWSERPILOT_VAULT_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
       - name: Check migration state
         run: python manage.py makemigrations --check --dry-run
         env:
