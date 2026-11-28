@@ -1,0 +1,15 @@
+**/.git
+**/.next
+**/node_modules
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/db.sqlite3
+**/media
+**/staticfiles
+.env
+.env.*
+!.env.production.example
