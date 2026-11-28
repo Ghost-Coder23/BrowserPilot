@@ -59,7 +59,7 @@ The model never executes arbitrary JavaScript, Python or shell commands.
 
 ## Trusted execution policy
 
-The selected default is **trusted**: routine, validated workflows can run without per-step confirmation. The first release still blocks high-impact actions such as payments, deletion, cancellation and external messaging until explicit workspace authorization grants exist. Confirm/approve/validate/post/submit actions must be explicitly requested and are restricted to development/staging for unattended execution. Sensitive actions are not run unattended in production.
+The selected default is **trusted**: routine, validated workflows can run without per-step confirmation. The first release still blocks high-impact actions such as payments, deletion, cancellation and external messaging until explicit workspace authorization grants exist. Create/save/confirm/approve/validate/post/submit actions must be explicitly requested and are restricted to development/staging for unattended execution. Sensitive actions are not run unattended in production.
 
 ## Security and privacy
 
