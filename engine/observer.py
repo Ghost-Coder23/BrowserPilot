@@ -155,6 +155,8 @@ def observe_page(start_url, allowed_hosts, timeout_ms=25000, credentials=None):
             browser = None
             return result
     except Exception as exc:
+        if credentials:
+            raise ObservationError("Authenticated browser observation failed; details redacted.") from None
         raise ObservationError(str(exc)[:600]) from exc
     finally:
         if context:
