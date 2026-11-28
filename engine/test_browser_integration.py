@@ -65,6 +65,41 @@ class ChromiumStepExecutorIntegrationTests(unittest.TestCase):
         self.assertGreater(video_path.stat().st_size, 0)
         self.assertEqual(video_path.suffix, ".webm")
 
+    def test_secret_placeholder_is_injected_and_masked(self):
+        from engine.executor import StepExecutionError
+
+        _execute_step(
+            self.page,
+            {
+                "id": "fill-secret",
+                "action": "fill",
+                "locator": {"strategy": "label", "value": "Username"},
+                "value": "{{secret:odoo_username}}",
+            },
+            self.artifacts,
+            set(),
+            secrets={"odoo_username": "private-test-value"},
+        )
+        field = self.page.locator("#user")
+        self.assertEqual(field.input_value(), "private-test-value")
+        self.assertEqual(
+            field.evaluate("(element) => getComputedStyle(element).webkitTextSecurity"),
+            "disc",
+        )
+        with self.assertRaises(StepExecutionError):
+            _execute_step(
+                self.page,
+                {
+                    "id": "missing-secret",
+                    "action": "fill",
+                    "locator": {"strategy": "label", "value": "Username"},
+                    "value": "{{secret:missing_alias}}",
+                },
+                self.artifacts,
+                set(),
+                secrets={},
+            )
+
     def test_real_chromium_fill_click_assert_and_screenshot(self):
         _execute_step(
             self.page,
