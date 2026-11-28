@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from projects.models import Project
+from projects.models import Project, ProjectEnvironment
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
 from tests_app.models import TestCase, TestVersion
@@ -50,12 +50,15 @@ class ExecutionRunListCreateView(WorkspaceExecutionMixin, generics.ListCreateAPI
         )
         if version.test_case.status == TestCase.Status.ARCHIVED:
             raise ValidationError("Archived tests cannot be executed.")
+        environment_id = request.data.get("environment_id")
+        environment = get_object_or_404(ProjectEnvironment, project=self.get_project(), pk=environment_id) if environment_id else self.get_project().environments.filter(is_default=True).first()
         run = ExecutionRun.objects.create(
             workspace=self.get_workspace(),
             project=self.get_project(),
             test_case=version.test_case,
             test_version=version,
             requested_by=request.user,
+            environment=environment,
         )
         return Response(self.get_serializer(run).data, status=status.HTTP_201_CREATED)
 
