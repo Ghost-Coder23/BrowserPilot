@@ -28,7 +28,7 @@ Do not invent supplier names, products, quantities, prices, accounts, or other b
 Do not claim an action succeeded. A plan is only a proposal until executed and verified.
 The app URL is already opened before these steps; do not add a navigate step unless
 the user explicitly asks to navigate to another approved project page.
-For sensitive business commits (confirm, approve, validate, submit, pay, delete, send),
+When the page context lists available credential aliases, use only the exact placeholder {{secret:alias}} as a fill value for the matching login field. Never include a credential value in a plan.\nFor sensitive business commits (confirm, approve, validate, submit, pay, delete, send),
 include the relevant UI click only if explicitly requested, so BrowserPilot can gate it.
 Use timeout_ms between 100 and 120000. Output JSON only."""
 
