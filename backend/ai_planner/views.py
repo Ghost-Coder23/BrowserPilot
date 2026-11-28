@@ -43,9 +43,11 @@ class AIProjectMixin:
         )
 
     def environment_credentials(self, environment):
+        login_aliases = ("username", "login", "email", "password")
         return {
             item.name: decrypt_secret(item.encrypted_value)
             for item in ProjectSecret.objects.filter(environment=environment)
+            if item.name in login_aliases or item.name.endswith(("_username", "_login", "_email", "_password"))
         }
 
     def observe(self, project, target_url=None, credentials=None):
