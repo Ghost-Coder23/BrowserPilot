@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, Boxes, BriefcaseBusiness,
   ChevronDown, CircleHelp, Clock3, Command, CreditCard, FileCheck2, FlaskConical,
@@ -38,7 +38,7 @@ const runs = [
 ];
 
 
-function WorkspaceScreen({ active, mode }: { active: string; mode: "Developer" | "Business" }) {
+type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string };\n\nfunction WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: "Developer" | "Business"; workspaceId: string }) {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
@@ -48,12 +48,28 @@ function WorkspaceScreen({ active, mode }: { active: string; mode: "Developer" |
   const [url, setUrl] = useState("");
   const [environment, setEnvironment] = useState("Staging");
   const [domains, setDomains] = useState("");
-  const [projects, setProjects] = useState([
-    {name:"Odoo ERP",description:"ERP regression and business workflow validation.",url:"https://odoo-staging.example.com",environment:"Staging",domains:["odoo-staging.example.com"],tests:"84 tests",lastRun:"12 min ago",health:"Connected"},
-    {name:"Fountain School",description:"School management and parent portal workflows.",url:"https://fountain.example.com",environment:"Production",domains:["fountain.example.com"],tests:"46 tests",lastRun:"Today, 09:14",health:"Connected"},
-    {name:"RetailFlow",description:"Retail operations and inventory management.",url:"https://retail-dev.example.com",environment:"Development",domains:["retail-dev.example.com"],tests:"32 tests",lastRun:"Yesterday",health:"Review"},
-    {name:"EstateFusion",description:"Property and estate management application.",url:"https://estate-staging.example.com",environment:"Staging",domains:["estate-staging.example.com"],tests:"18 tests",lastRun:"Nov 26",health:"Connected"}
-  ]);
+  const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const [apiError, setApiError] = useState("");
+  useEffect(() => {
+    if (active !== "Projects" || !workspaceId) return;
+    let cancelled = false;
+    setLoadingProjects(true);
+    fetch(`/api/backend/workspaces/${workspaceId}/projects`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load projects.");
+        const items = Array.isArray(data) ? data : (data.results || []);
+        if (!cancelled) setProjects(items.map((p: any) => ({
+          id: p.id, name: p.name, description: p.description || "", url: p.application_url,
+          environment: p.environment.charAt(0).toUpperCase() + p.environment.slice(1),
+          domains: p.allowed_hosts || [], tests: "—", lastRun: "—", health: p.status === "active" ? "Ready" : p.status,
+        })));
+      })
+      .catch(error => { if (!cancelled) setApiError(error.message || "Could not load projects."); })
+      .finally(() => { if (!cancelled) setLoadingProjects(false); });
+    return () => { cancelled = true; };
+  }, [active, workspaceId]);
   const pages: Record<string, {title:string;description:string;action:string;stats:string[][];headers:string[];rows:string[][]}> = {
     "Test library":{title:"Test library",description:"Reusable, versioned test cases for your critical business workflows.",action:"Create a test",stats:[["248","Test cases"],["18","Drafts"],["96.8%","Pass rate"]],headers:["TEST","PROJECT","TYPE","UPDATED","STATUS"],rows:[["Sales order lifecycle","Odoo ERP","End-to-end","Today","Published"],["Parent portal login","Fountain School","Authentication","Yesterday","Published"],["Stock adjustment","RetailFlow","Regression","Nov 26","Draft"],["Customer creation","Odoo ERP","Functional","Nov 25","Published"]]},
     "Test suites":{title:"Test suites",description:"Organise related tests into repeatable regression and release-validation suites.",action:"New suite",stats:[["16","Suites"],["7","Scheduled"],["42 min","Average duration"]],headers:["SUITE","PROJECT","TESTS","LAST EXECUTION","STATUS"],rows:[["ERP release regression","Odoo ERP","42 tests","Today, 08:30","Passed"],["School portal smoke","Fountain School","12 tests","Yesterday","Passed"],["Retail critical paths","RetailFlow","26 tests","Nov 26","Needs review"]]},
@@ -70,7 +86,7 @@ function WorkspaceScreen({ active, mode }: { active: string; mode: "Developer" |
   const page = active==="Projects" ? {title:"Your projects",description:"Connect applications and group the workflows you need to validate.",action:"New project",stats:[[String(projects.length),"Total projects"],[String(new Set(projects.map(p=>p.environment)).size),"Environments"],[String(projects.filter(p=>p.health!=="Connected").length),"Need attention"]],headers:["PROJECT","ENVIRONMENT","TESTS","LAST RUN","HEALTH"],rows:projectRows} : pages[active] || pages["Test library"];
   const rows = page.rows.filter(row=>row.join(" ").toLowerCase().includes(search.toLowerCase()));
   const closeForm = () => {setCreating(false);setError("");setName("");setDescription("");setUrl("");setEnvironment("Staging");setDomains("");};
-  const submitProject = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitProject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError("");
     let parsed: URL;
     try { parsed = new URL(url.trim()); } catch {setError("Enter a valid application URL, including https://.");return;}
@@ -79,8 +95,17 @@ function WorkspaceScreen({ active, mode }: { active: string; mode: "Developer" |
     const host=parsed.hostname.toLowerCase();
     const hostList=domains.split(",").map(d=>d.trim().toLowerCase()).filter(Boolean);
     if (!hostList.includes(host)) hostList.unshift(host);
-    setProjects(current=>[{name:name.trim(),description:description.trim(),url:parsed.toString(),environment,domains:hostList,tests:"0 tests",lastRun:"Never",health:"Connected"},...current]);
-    setSelectedProject(name.trim()); closeForm();
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), description: description.trim(), application_url: parsed.toString(), environment: environment.toLowerCase(), allowed_domains: hostList }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.name?.[0] || data.application_url?.[0] || data.detail || "Project could not be created.");
+      const project: ProjectRecord = { id: data.id, name: data.name, description: data.description || "", url: data.application_url, environment: data.environment.charAt(0).toUpperCase() + data.environment.slice(1), domains: data.allowed_hosts || hostList, tests: "—", lastRun: "—", health: "Ready" };
+      setProjects(current => [project, ...current]);
+      setSelectedProject(project.name); closeForm();
+    } catch (err) { setError(err instanceof Error ? err.message : "Project could not be created."); }
   };
   const selected=projects.find(p=>p.name===selectedProject);
   return <div className="animate-in">
@@ -92,17 +117,17 @@ function WorkspaceScreen({ active, mode }: { active: string; mode: "Developer" |
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Allowed browser domains</span><input value={domains} onChange={e=>setDomains(e.target.value)} placeholder="staging.example.com, auth.example.com" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/><span className="mt-1 block text-[10px] text-slate-600">Comma-separated hostnames. The app hostname is automatically included.</span></label>
       <label className="block md:col-span-2"><span className="mb-2 block text-[11px] font-medium text-slate-300">Description</span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3} maxLength={500} placeholder="What does this application do, and which workflows should BrowserPilot validate?" className="w-full resize-y rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/></label>
     </div>{error&&<div role="alert" className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.07] px-3 py-2.5 text-[11px] text-rose-300">{error}</div>}<div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><p className="max-w-lg text-[10px] leading-relaxed text-slate-600">Allowlisting is recorded in this prototype only. The backend must enforce network restrictions before browser execution is enabled.</p><div className="flex gap-2"><button type="button" onClick={closeForm} className="rounded-lg border border-white/10 px-4 py-2.5 text-[11px] text-slate-300">Cancel</button><button type="submit" className="rounded-lg bg-indigo-400 px-4 py-2.5 text-[11px] font-semibold text-slate-950 hover:bg-indigo-300">Create project</button></div></div></form>}
-    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center justify-between"><div className="text-sm font-semibold">Project overview</div><button onClick={()=>setSelectedProject(null)} className="text-[11px] text-indigo-300">Back to all projects</button></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames (prototype)</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div><div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">This project exists only in frontend memory and resets on refresh until the Django API is connected. Browser execution is not enabled.</div></div>}
+    {apiError&&active==="Projects"&&<div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-300">{apiError}</div>}\n    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center justify-between"><div className="text-sm font-semibold">Project overview</div><button onClick={()=>setSelectedProject(null)} className="text-[11px] text-indigo-300">Back to all projects</button></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div><div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
     <div className="mb-6 grid gap-4 sm:grid-cols-3">{page.stats.map(([value,label])=><div key={label} className="panel rounded-2xl p-5"><div className="mb-4 text-[11px] text-slate-500">{label}</div><div className="text-2xl font-semibold tracking-tight">{value}</div><div className="mt-3 h-1 w-12 rounded-full bg-gradient-to-r from-indigo-400 to-teal-300"/></div>)}</div>
-    <div className="panel overflow-hidden rounded-2xl"><div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center"><div><div className="text-sm font-semibold">{active}</div><div className="mt-1 text-[11px] text-slate-500">{rows.length} records · {mode} mode</div></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records..." className="w-full rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 sm:w-56"/></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600">{page.headers.map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row[0]} onClick={()=>active==="Projects"&&setSelectedProject(row[0])} className={active==="Projects"?"cursor-pointer border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]":"border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]"}><td className="px-5 py-4 text-[11px] font-medium text-slate-200">{row[0]}{active==="Projects"&&<span className="ml-2 text-indigo-300">↗</span>}</td>{row.slice(1).map((cell,i)=><td key={i} className="px-5 py-4 text-[11px] text-slate-400">{cell}</td>)}</tr>)}</tbody></table>{rows.length===0&&<div className="p-10 text-center text-xs text-slate-500">No records match your filter.</div>}</div></div>
-    <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Local prototype data · Not yet saved to server":"Prototype data · Backend not connected"}</span><span>BrowserPilot · v0.1.0</span></div>
+    <div className="panel overflow-hidden rounded-2xl"><div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center"><div><div className="text-sm font-semibold">{active}</div><div className="mt-1 text-[11px] text-slate-500">{loadingProjects ? "Loading…" : `${rows.length} records · ${mode} mode`}</div></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records..." className="w-full rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 sm:w-56"/></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600">{page.headers.map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row[0]} onClick={()=>active==="Projects"&&setSelectedProject(row[0])} className={active==="Projects"?"cursor-pointer border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]":"border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]"}><td className="px-5 py-4 text-[11px] font-medium text-slate-200">{row[0]}{active==="Projects"&&<span className="ml-2 text-indigo-300">↗</span>}</td>{row.slice(1).map((cell,i)=><td key={i} className="px-5 py-4 text-[11px] text-slate-400">{cell}</td>)}</tr>)}</tbody></table>{rows.length===0&&<div className="p-10 text-center text-xs text-slate-500">No records match your filter.</div>}</div></div>
+    <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Live workspace data · Browser execution not enabled":"Prototype data · Backend integration in progress"}</span><span>BrowserPilot · v0.1.0</span></div>
   </div>;
 }
 
-export default function Home() {
+function Dashboard() {
   const [active, setActive] = useState("Overview");
   const [mode, setMode] = useState<"Developer" | "Business">("Developer");
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);\n  const [workspaces, setWorkspaces] = useState<{id:string;name:string;role:string}[]>([]);\n  const [workspaceId, setWorkspaceId] = useState("");\n  const [workspaceName, setWorkspaceName] = useState("");\n  const [workspaceLoading, setWorkspaceLoading] = useState(true);\n  const [workspaceError, setWorkspaceError] = useState("");\n  const [user, setUser] = useState<{username:string;email:string}>({username:"",email:""});\n  useEffect(() => {\n    let cancelled = false;\n    Promise.all([fetch("/api/backend/workspaces"), fetch("/api/backend/auth/me")]).then(async ([wr, ur]) => {\n      if (wr.status === 401 || ur.status === 401) { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); return; }\n      const wd = await wr.json(); const ud = await ur.json();\n      if (!wr.ok) throw new Error(wd.detail || "Could not load workspaces.");\n      const items = Array.isArray(wd) ? wd : (wd.results || []);\n      if (!cancelled) { setWorkspaces(items); setWorkspaceId(items[0]?.id || ""); setUser({username:ud.username || "",email:ud.email || ""}); }\n    }).catch(error => { if (!cancelled) setWorkspaceError(error.message || "Could not connect to the API."); }).finally(() => { if (!cancelled) setWorkspaceLoading(false); });\n    return () => { cancelled = true; };\n  }, []);\n  const createWorkspace = async (event: React.FormEvent<HTMLFormElement>) => {\n    event.preventDefault(); setWorkspaceError("");\n    const response = await fetch("/api/backend/workspaces", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:workspaceName.trim()})});\n    const data = await response.json();\n    if (!response.ok) { setWorkspaceError(data.name?.[0] || data.detail || "Workspace could not be created."); return; }\n    setWorkspaces(current => [...current, data]); setWorkspaceId(data.id); setWorkspaceName("");\n  };\n  const logout = async () => { await fetch("/api/auth/logout", {method:"POST"}); window.location.reload(); };
 
   return (
     <main className="min-h-screen text-slate-100">
@@ -122,7 +147,7 @@ export default function Home() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-400/15 text-indigo-300"><BriefcaseBusiness size={17}/></div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold">BC Labs Workspace</div>
-              <div className="mt-0.5 text-[11px] text-slate-500">Free development workspace</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">{workspaces.find(w=>w.id===workspaceId)?.role || "Workspace"} workspace</div>
             </div>
             <ChevronDown size={15} className="text-slate-500"/>
           </button>
@@ -172,7 +197,7 @@ export default function Home() {
           <header className="sticky top-0 z-20 flex h-[70px] items-center justify-between border-b border-white/[0.07] bg-[#080c14]/75 px-5 backdrop-blur-xl md:px-8">
             <div className="flex items-center gap-3">
               <button aria-label="Open navigation" onClick={() => setMobileOpen(!mobileOpen)} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 lg:hidden"><Menu size={18}/></button>
-              <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex"><span>BC Labs Workspace</span><span>/</span><span className="text-slate-200">{active}</span></div>
+              <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex"><select aria-label="Current workspace" value={workspaceId} onChange={e=>setWorkspaceId(e.target.value)} className="max-w-[190px] bg-transparent text-xs text-slate-300 outline-none">{workspaces.map(w=><option key={w.id} value={w.id} className="bg-slate-900">{w.name}</option>)}</select><span>/</span><span className="text-slate-200">{active}</span></div>
               <div className="text-sm font-semibold sm:hidden">{active}</div>
             </div>
             <div className="flex items-center gap-2 md:gap-4">
@@ -180,12 +205,12 @@ export default function Home() {
               <button aria-label="Help" className="hidden rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-slate-200 sm:block"><CircleHelp size={17}/></button>
               <button aria-label="Notifications" className="relative rounded-lg p-2 text-slate-400 hover:bg-white/5"><Bell size={17}/><span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-indigo-400"/></button>
               <div className="hidden h-7 w-px bg-white/10 sm:block"/>
-              <div className="flex items-center gap-2"><div className="h-7 w-7 rounded-full bg-gradient-to-br from-teal-300 to-indigo-400"/><ChevronDown size={13} className="text-slate-500"/></div>
+              <div className="flex items-center gap-2"><div className="hidden text-right sm:block"><div className="text-[11px] text-slate-200">{user.username || "User"}</div><button onClick={logout} className="text-[10px] text-indigo-300 hover:text-indigo-200">Sign out</button></div><div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-indigo-400 text-[10px] font-bold text-slate-950">{(user.username || "U").slice(0,1).toUpperCase()}</div></div>
             </div>
           </header>
 
           <div className="mx-auto max-w-[1500px] px-5 py-8 md:px-8 md:py-10">
-{active === "Overview" ? (<> 
+{workspaceLoading ? <div className="panel rounded-2xl p-8 text-sm text-slate-400">Loading your workspace…</div> : !workspaceId ? <div className="mx-auto max-w-xl panel rounded-2xl p-7"><div className="mb-2 text-lg font-semibold">Create your first workspace</div><p className="mb-5 text-sm text-slate-500">A workspace keeps your projects, team members and test assets together.</p><form onSubmit={createWorkspace} className="space-y-3"><input required maxLength={120} value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} placeholder="e.g. BC Labs" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-sm outline-none focus:border-indigo-400/50"/>{workspaceError&&<p role="alert" className="text-xs text-rose-300">{workspaceError}</p>}<button className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950">Create workspace</button></form></div> : active === "Overview" ? (<> 
             <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
               <div>
                 <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><span className="h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_10px_#6ee7c1]"/> Your quality command centre</div>
@@ -264,11 +289,40 @@ export default function Home() {
             </div>
 
             <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : <WorkspaceScreen active={active} mode={mode} />}
+</>) : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
 
           </div>
         </section>
       </div>
     </main>
   );
+}
+\n
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const [checking, setChecking] = useState(true);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    fetch("/api/backend/auth/me").then(response => setAuthenticated(response.ok)).catch(() => setAuthenticated(false)).finally(() => setChecking(false));
+  }, []);
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(""); setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Sign in failed.");
+      setAuthenticated(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "Sign in failed."); }
+    finally { setSubmitting(false); }
+  };
+  if (checking) return <main className="flex min-h-screen items-center justify-center text-sm text-slate-400">Securing your BrowserPilot session…</main>;
+  if (authenticated) return <>{children}</>;
+  return <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-12 text-slate-100"><div className="pointer-events-none absolute -left-24 top-0 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl"/><div className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-teal-400/[0.07] blur-3xl"/><div className="panel relative w-full max-w-md rounded-3xl p-8 shadow-2xl"><div className="mb-8 flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 via-indigo-500 to-teal-300 text-[#08101b]"><Command size={22}/></div><div><div className="text-lg font-semibold">BrowserPilot</div><div className="text-[10px] uppercase tracking-[.2em] text-slate-500">BC Labs · Intelligent testing</div></div></div><div className="mb-6"><h1 className="text-2xl font-semibold tracking-tight">Welcome back.</h1><p className="mt-2 text-sm text-slate-500">Sign in to access your testing workspace.</p></div><form onSubmit={submit} className="space-y-4"><label className="block"><span className="mb-2 block text-xs font-medium text-slate-300">Username</span><input autoComplete="username" required value={username} onChange={e=>setUsername(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-sm outline-none focus:border-indigo-400/50"/></label><label className="block"><span className="mb-2 block text-xs font-medium text-slate-300">Password</span><input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-sm outline-none focus:border-indigo-400/50"/></label>{error&&<div role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-300">{error}</div>}<button disabled={submitting} className="flex w-full items-center justify-center rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 py-3 text-sm font-semibold text-white shadow-glow disabled:opacity-60">{submitting?"Signing in…":"Sign in"}</button></form><p className="mt-6 text-center text-[10px] leading-relaxed text-slate-600">Accounts are provisioned by your BrowserPilot administrator.</p></div></main>;
+}
+
+export default function Home() {
+  return <AuthGate><Dashboard /></AuthGate>;
 }
