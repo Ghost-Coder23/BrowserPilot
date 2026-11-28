@@ -23,7 +23,7 @@ services:
     env_file: ../.env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-browserpilot}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-browserpilot}
-      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1},api
       BROWSERPILOT_MEDIA_ROOT: /app/backend/media
     command: >
       sh -c "python manage.py migrate &&
