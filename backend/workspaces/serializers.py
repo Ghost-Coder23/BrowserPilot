@@ -1,7 +1,7 @@
 from django.db import transaction
+from django.utils.text import slugify
 from rest_framework import serializers
 
-from projects.models import Project
 from .models import Workspace, WorkspaceMembership
 
 
@@ -22,15 +22,17 @@ class WorkspaceSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         request = self.context["request"]
+        base_slug = slugify(validated_data["name"])[:120] or "workspace"
+        slug = base_slug
+        suffix = 2
+        while Workspace.objects.filter(slug=slug).exists():
+            slug = f"{base_slug[:130]}-{suffix}"
+            suffix += 1
         with transaction.atomic():
-            workspace = Workspace.objects.create(created_by=request.user, **validated_data)
+            workspace = Workspace.objects.create(
+                created_by=request.user, slug=slug, **validated_data
+            )
             WorkspaceMembership.objects.create(
                 workspace=workspace, user=request.user, role=WorkspaceMembership.Role.OWNER
             )
         return workspace
-
-
-class ProjectSummarySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Project
-        fields = ["id", "name", "application_url", "environment", "status", "created_at"]
