@@ -66,8 +66,8 @@ def summarize_page(page):
     safe_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
     clean_controls = []
     for item in controls:
-        if item.get("input_type") in {"password", "hidden"}:
-            item["name"] = "[sensitive field]"
+        if item.get("input_type") == "hidden":
+            item["name"] = "[hidden field]"
             item["placeholder"] = ""
         item["name"] = _redact(item.get("name", ""))
         item["placeholder"] = _redact(item.get("placeholder", ""))
@@ -82,8 +82,8 @@ def summarize_page(page):
     }
 
 
-def observe_page(start_url, allowed_hosts, timeout_ms=25000):
-    """Open the configured project URL and return a sanitized visible UI summary."""
+def observe_page(start_url, allowed_hosts, timeout_ms=25000, credentials=None):
+    """Open a project URL, optionally authenticate with server-side credentials, and inspect the visible UI."""
     allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts if host}
     browser = None
     context = None
@@ -104,7 +104,41 @@ def observe_page(start_url, allowed_hosts, timeout_ms=25000):
             page.route("**/*", guard_request)
             page.goto(start_url, wait_until="domcontentloaded", timeout=timeout_ms)
             page.locator("body").wait_for(state="visible", timeout=timeout_ms)
+            login_summary = summarize_page(page)
+            credentials = credentials or {}
+            password_alias = next((key for key in credentials if key == "password" or key.endswith("_password")), None)
+            username_alias = next((key for key in credentials if key in {"username", "login", "email"} or key.endswith(("_username", "_login", "_email"))), None)
+            password_input = page.locator('input[type="password"]:visible').first
+            authentication_attempted = False
+            aliases_used = []
+            if password_alias and password_input.count():
+                username_input = page.locator(
+                    'input[type="email"]:visible, input[autocomplete="username"]:visible, '
+                    'input[name*="login" i]:visible, input[name*="user" i]:visible, '
+                    'input[type="text"]:visible'
+                ).first
+                if username_alias and username_input.count():
+                    username_input.fill(credentials[username_alias], timeout=8000)
+                    aliases_used.append(username_alias)
+                password_input.fill(credentials[password_alias], timeout=8000)
+                aliases_used.append(password_alias)
+                authentication_attempted = True
+                form = password_input.locator("xpath=ancestor::form[1]")
+                submit = form.locator('button[type="submit"], input[type="submit"]') if form.count() else page.locator('button[type="submit"], input[type="submit"]')
+                if submit.count():
+                    submit.first.click(timeout=8000)
+                else:
+                    password_input.press("Enter", timeout=8000)
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=5000)
+                except Exception:
+                    pass
+                page.wait_for_timeout(1200)
             result = summarize_page(page)
+            if authentication_attempted:
+                result["login_page"] = login_summary
+                result["authentication_attempted"] = True
+                result["credential_aliases_used"] = aliases_used
             context.close()
             context = None
             browser.close()
