@@ -50,7 +50,7 @@ CAPTURE_SCRIPT = r"""
     const el = event.target;
     const locator = locatorFor(el);
     if (!locator) return;
-    if (el.tagName === 'SELECT') push({ action: 'select', locator, value: el.value });
+    if (el.tagName === 'SELECT') push({ action: 'select', locator, value: '{{REPLACE_ME}}' });
     else if (el.type === 'checkbox' || el.type === 'radio') push({ action: el.checked ? 'check' : 'uncheck', locator });
     else if (['INPUT', 'TEXTAREA'].includes(el.tagName)) {
       push({ action: 'fill', locator, value: sensitive(el) ? '{{REDACTED}}' : '{{REPLACE_ME}}' });
