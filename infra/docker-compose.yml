@@ -41,7 +41,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 45s
-    networks: [internal, data]
+    networks: [internal, data, egress]
 
   worker:
     build:
@@ -61,7 +61,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [internal, data]
+    networks: [internal, data, egress]
 
   frontend:
     build:
@@ -93,6 +93,11 @@ networks:
     name: browserpilot_data
     driver: bridge
     internal: true
+  # Only API and worker join this network to reach approved external targets.
+  # Host-level egress filtering is still required before untrusted multi-tenant use.
+  egress:
+    name: browserpilot_egress
+    driver: bridge
   proxy:
     name: browserpilot_proxy
     driver: bridge
