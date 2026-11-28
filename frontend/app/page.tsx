@@ -414,7 +414,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
     if (!projectId) return;
     setObserving(true); setError(""); setNotice(""); setPlan(null); setLatestRun(null);
     try {
-      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/observe/`, {method:"POST"});
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/observe/`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({environment_id:environmentId})});
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not inspect the application.");
       const page = data.page;
