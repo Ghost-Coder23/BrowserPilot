@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
+from urllib.parse import urlsplit
 
 from executions.models import ExecutionRun
 from engine.executor import execute_test
@@ -48,12 +49,16 @@ class Command(BaseCommand):
     def _execute(self, run_id, headless=True):
         run = ExecutionRun.objects.select_related("project", "test_version").get(pk=run_id)
         allowed_hosts = set(run.project.allowed_domains.values_list("hostname", flat=True))
+        primary_host = (urlsplit(run.project.application_url).hostname or "").lower().rstrip(".")
+        if primary_host:
+            allowed_hosts.add(primary_host)
         artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
         try:
             result = execute_test(
                 spec=run.test_version.spec,
                 allowed_hosts=allowed_hosts,
                 artifacts_dir=artifacts_dir,
+                start_url=run.project.application_url,
                 headless=headless,
             )
             run.result = result
