@@ -3,10 +3,11 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.core.exceptions import ImproperlyConfigured
 from rest_framework.test import APIClient
 
 from projects.models import Project, ProjectEnvironment, ProjectSecret
-from projects.vault import decrypt_secret, encrypt_secret
+from projects.vault import decrypt_secret, encrypt_secret, get_fernet
 from workspaces.models import Workspace, WorkspaceMembership
 
 
@@ -33,6 +34,11 @@ class CredentialVaultTests(TestCase):
             f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}"
             f"/environments/{self.environment.id}/secrets/"
         )
+
+    def test_vault_requires_a_configured_encryption_key(self):
+        with patch.dict(os.environ, {"BROWSERPILOT_VAULT_KEY": ""}):
+            with self.assertRaises(ImproperlyConfigured):
+                get_fernet()
 
     def test_encryption_round_trip(self):
         ciphertext = encrypt_secret("not-a-real-password")
