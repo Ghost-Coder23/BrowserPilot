@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from executions.models import ExecutionRun
 from projects.models import AllowedDomain, ProjectEnvironment
-from browserpilot_engine.executor import execute_test
+from engine.executor import execute_test
 
 
 class Command(BaseCommand):
