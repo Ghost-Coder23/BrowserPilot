@@ -278,7 +278,6 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
         <div key={label} className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className="mt-2 text-2xl font-semibold">{value}</div></div>)}
     </div>
 
-    {observedPage && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-[10px] text-emerald-200"><CheckCircle2 size={14}/><span className="font-semibold">{observedPage.title || "Application inspected"}</span><span className="text-slate-500">{observedPage.control_count} visible controls</span><span className="ml-auto max-w-full truncate text-slate-500">{observedPage.url}</span></div>}
     {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-xs text-rose-300">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs text-emerald-300">{notice}</div>}
     {loading ? <div className="panel rounded-2xl p-10 text-center text-sm text-slate-500">Loading your projects…</div> : projects.length === 0 ? <div className="panel rounded-2xl p-10 text-center"><FolderKanban className="mx-auto mb-3 text-slate-600" size={24}/><div className="text-sm font-semibold">Create a project first</div><p className="mt-2 text-xs text-slate-500">Test cases are organised under a project and its approved application environment.</p></div> : <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
@@ -369,7 +368,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not inspect the application.");
       const page = data.page;
       setObservedPage({title:page.title,url:page.url,control_count:page.control_count});
-      setPageContext(`Page title: ${page.title}\nCurrent URL: ${page.url}\nVisible page text:\n${page.text}\nVisible controls (JSON): ${JSON.stringify(page.controls)}`);
+      setPageContext(`Page title: ${page.title}\nCurrent URL: ${page.url}\nVisible page text:\n${page.text}\nVisible controls (JSON): ${JSON.stringify(page.controls)}`.slice(0,18000));
       setNotice(`Inspected ${page.title || page.url}. Found ${page.control_count} visible controls. Form values and credentials were not collected.`);
     } catch(err) { setError(err instanceof Error ? err.message : "Could not inspect the application."); }
     finally { setObserving(false); }
@@ -466,6 +465,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
     </form>
+    {observedPage && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-[10px] text-emerald-200"><CheckCircle2 size={14}/><span className="font-semibold">{observedPage.title || "Application inspected"}</span><span className="text-slate-500">{observedPage.control_count} visible controls</span><span className="ml-auto max-w-full truncate text-slate-500">{observedPage.url}</span></div>}
     {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-4 text-xs text-rose-300">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 text-xs text-emerald-300">{notice}</div>}
     {plan && <div className="panel space-y-5 rounded-2xl p-5 md:p-7">
