@@ -38,11 +38,17 @@ const runs = [
 ];
 
 
-type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string };
+type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string; status: string };
+type ProjectEnvironmentRecord = { id: string; name: string; base_url: string; is_default: boolean };
 
 function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: "Developer" | "Business"; workspaceId: string }) {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [environments, setEnvironments] = useState<ProjectEnvironmentRecord[]>([]);
+  const [newEnvironmentName, setNewEnvironmentName] = useState("");
+  const [newEnvironmentUrl, setNewEnvironmentUrl] = useState("");
+  const [environmentError, setEnvironmentError] = useState("");
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
@@ -65,7 +71,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
         if (!cancelled) setProjects(items.map((p: any) => ({
           id: p.id, name: p.name, description: p.description || "", url: p.application_url,
           environment: p.environment.charAt(0).toUpperCase() + p.environment.slice(1),
-          domains: p.allowed_hosts || [], tests: "—", lastRun: "—", health: p.status === "active" ? "Ready" : p.status,
+          domains: p.allowed_hosts || [], tests: "—", lastRun: "—", health: p.status === "active" ? "Ready" : p.status, status: p.status,
         })));
       })
       .catch(error => { if (!cancelled) setApiError(error.message || "Could not load projects."); })
@@ -87,40 +93,78 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
   const projectRows = projects.map(p=>[p.name,p.environment,p.tests,p.lastRun,p.health]);
   const page = active==="Projects" ? {title:"Your projects",description:"Connect applications and group the workflows you need to validate.",action:"New project",stats:[[String(projects.length),"Total projects"],[String(new Set(projects.map(p=>p.environment)).size),"Environments"],[String(projects.filter(p=>p.health!=="Connected").length),"Need attention"]],headers:["PROJECT","ENVIRONMENT","TESTS","LAST RUN","HEALTH"],rows:projectRows} : pages[active] || pages["Test library"];
   const rows = page.rows.filter(row=>row.join(" ").toLowerCase().includes(search.toLowerCase()));
-  const closeForm = () => {setCreating(false);setError("");setName("");setDescription("");setUrl("");setEnvironment("Staging");setDomains("");};
+  const closeForm = () => {setCreating(false);setEditing(false);setError("");setName("");setDescription("");setUrl("");setEnvironment("Staging");setDomains("");};
   const submitProject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError("");
     let parsed: URL;
     try { parsed = new URL(url.trim()); } catch {setError("Enter a valid application URL, including https://.");return;}
     if (parsed.protocol!=="https:" && parsed.protocol!=="http:") {setError("Only HTTP and HTTPS URLs are supported.");return;}
-    if (projects.some(p=>p.name.toLowerCase()===name.trim().toLowerCase())) {setError("A project with this name already exists.");return;}
+    if (projects.some(p=>p.name.toLowerCase()===name.trim().toLowerCase() && (!editing || p.name!==selectedProject))) {setError("A project with this name already exists.");return;}
     const host=parsed.hostname.toLowerCase();
     const hostList=domains.split(",").map(d=>d.trim().toLowerCase()).filter(Boolean);
     if (!hostList.includes(host)) hostList.unshift(host);
     try {
-      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects${editing && selected ? `/${selected.id}` : ""}`, {
+        method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim(), description: description.trim(), application_url: parsed.toString(), environment: environment.toLowerCase(), allowed_domains: hostList }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.name?.[0] || data.application_url?.[0] || data.detail || "Project could not be created.");
-      const project: ProjectRecord = { id: data.id, name: data.name, description: data.description || "", url: data.application_url, environment: data.environment.charAt(0).toUpperCase() + data.environment.slice(1), domains: data.allowed_hosts || hostList, tests: "—", lastRun: "—", health: "Ready" };
-      setProjects(current => [project, ...current]);
+      const project: ProjectRecord = { id: data.id, name: data.name, description: data.description || "", url: data.application_url, environment: data.environment.charAt(0).toUpperCase() + data.environment.slice(1), domains: data.allowed_hosts || hostList, tests: "—", lastRun: "—", health: data.status === "active" ? "Ready" : data.status, status: data.status };
+      setProjects(current => editing ? current.map(item => item.id === project.id ? project : item) : [project, ...current]);
       setSelectedProject(project.name); closeForm();
     } catch (err) { setError(err instanceof Error ? err.message : "Project could not be created."); }
   };
   const selected=projects.find(p=>p.name===selectedProject);
+  useEffect(() => {
+    if (!selected || active !== "Projects") { setEnvironments([]); return; }
+    let cancelled = false;
+    setEnvironmentError("");
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/${selected.id}/environments`)
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Could not load environments."); const items = Array.isArray(data) ? data : (data.results || []); if (!cancelled) setEnvironments(items); })
+      .catch(err => { if (!cancelled) setEnvironmentError(err.message || "Could not load environments."); });
+    return () => { cancelled = true; };
+  }, [selected?.id, active, workspaceId]);
+  const editSelected = () => {
+    if (!selected) return;
+    setName(selected.name); setDescription(selected.description); setUrl(selected.url);
+    setEnvironment(selected.environment); setDomains(selected.domains.join(", "));
+    setEditing(true); setCreating(true); setError("");
+  };
+  const archiveSelected = async () => {
+    if (!selected) return;
+    const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${selected.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "archived" }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setApiError(data.detail || "Could not archive project."); return; }
+    setProjects(current => current.map(item => item.id === selected.id ? { ...item, status: "archived", health: "archived" } : item));
+  };
+  const addEnvironment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setEnvironmentError("");
+    if (!selected) return;
+    const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${selected.id}/environments`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newEnvironmentName.trim(), base_url: newEnvironmentUrl.trim(), is_default: false }),
+    });
+    const data = await response.json();
+    if (!response.ok) { setEnvironmentError(data.base_url?.[0] || data.name?.[0] || data.detail || "Could not add environment."); return; }
+    setEnvironments(current => [...current, data]); setNewEnvironmentName(""); setNewEnvironmentUrl("");
+  };
   return <div className="animate-in">
     <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end"><div><div className="mb-3 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300">WORKSPACE / {active.toUpperCase()}</div><h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">{selected&&active==="Projects"?selected.name:page.title}</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">{selected&&active==="Projects"?selected.description:page.description}</p></div><button onClick={()=>{setSelectedProject(null);setCreating(!creating);}} className="flex items-center justify-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white shadow-glow hover:brightness-110"><Plus size={14}/>{page.action}</button></div>
-    {creating&&active==="Projects"&&<form onSubmit={submitProject} className="panel mb-6 rounded-2xl border border-indigo-300/20 p-5 md:p-6"><div className="mb-5"><div className="text-sm font-semibold">Create a project</div><p className="mt-1 text-[11px] text-slate-500">Register an application before adding tests or browser agents.</p></div><div className="grid gap-4 md:grid-cols-2">
+    {creating&&active==="Projects"&&<form onSubmit={submitProject} className="panel mb-6 rounded-2xl border border-indigo-300/20 p-5 md:p-6"><div className="mb-5"><div className="text-sm font-semibold">{editing ? "Edit project" : "Create a project"}</div><p className="mt-1 text-[11px] text-slate-500">Register an application before adding tests or browser agents.</p></div><div className="grid gap-4 md:grid-cols-2">
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Project name *</span><input required maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Customer portal" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/></label>
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Application URL *</span><input required type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://staging.example.com" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/></label>
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Environment</span><select value={environment} onChange={e=>setEnvironment(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none"><option>Development</option><option>Staging</option><option>Production</option></select></label>
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Allowed browser domains</span><input value={domains} onChange={e=>setDomains(e.target.value)} placeholder="staging.example.com, auth.example.com" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/><span className="mt-1 block text-[10px] text-slate-600">Comma-separated hostnames. The app hostname is automatically included.</span></label>
       <label className="block md:col-span-2"><span className="mb-2 block text-[11px] font-medium text-slate-300">Description</span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3} maxLength={500} placeholder="What does this application do, and which workflows should BrowserPilot validate?" className="w-full resize-y rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600"/></label>
-    </div>{error&&<div role="alert" className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.07] px-3 py-2.5 text-[11px] text-rose-300">{error}</div>}<div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><p className="max-w-lg text-[10px] leading-relaxed text-slate-600">Allowlisting is recorded in this prototype only. The backend must enforce network restrictions before browser execution is enabled.</p><div className="flex gap-2"><button type="button" onClick={closeForm} className="rounded-lg border border-white/10 px-4 py-2.5 text-[11px] text-slate-300">Cancel</button><button type="submit" className="rounded-lg bg-indigo-400 px-4 py-2.5 text-[11px] font-semibold text-slate-950 hover:bg-indigo-300">Create project</button></div></div></form>}
+    </div>{error&&<div role="alert" className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.07] px-3 py-2.5 text-[11px] text-rose-300">{error}</div>}<div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><p className="max-w-lg text-[10px] leading-relaxed text-slate-600">Allowlisting is recorded in this prototype only. The backend must enforce network restrictions before browser execution is enabled.</p><div className="flex gap-2"><button type="button" onClick={closeForm} className="rounded-lg border border-white/10 px-4 py-2.5 text-[11px] text-slate-300">Cancel</button><button type="submit" className="rounded-lg bg-indigo-400 px-4 py-2.5 text-[11px] font-semibold text-slate-950 hover:bg-indigo-300">{editing ? "Save changes" : "Create project"}</button></div></div></form>}
     {apiError&&active==="Projects"&&<div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-3 text-xs text-rose-300">{apiError}</div>}
-    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex items-center justify-between"><div className="text-sm font-semibold">Project overview</div><button onClick={()=>setSelectedProject(null)} className="text-[11px] text-indigo-300">Back to all projects</button></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div><div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
+    {selected&&active==="Projects"&&<div className="panel mb-6 rounded-2xl p-5 md:p-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div className="text-sm font-semibold">Project overview</div><div className="flex gap-2"><button onClick={editSelected} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-slate-300 hover:bg-white/5">Edit project</button>{selected.status !== "archived" && <button onClick={archiveSelected} className="rounded-lg border border-amber-300/20 px-3 py-2 text-[10px] text-amber-200 hover:bg-amber-300/5">Archive</button>}<button onClick={()=>setSelectedProject(null)} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-indigo-300">Back</button></div></div><div className="grid gap-4 md:grid-cols-2"><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Application URL</div><div className="mt-1 break-all text-xs text-slate-200">{selected.url}</div></div><div><div className="text-[10px] uppercase tracking-wider text-slate-600">Environment</div><div className="mt-1 text-xs text-slate-200">{selected.environment}</div></div><div className="md:col-span-2"><div className="text-[10px] uppercase tracking-wider text-slate-600">Allowed hostnames</div><div className="mt-2 flex flex-wrap gap-2">{selected.domains.map(d=><span key={d} className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-slate-300">{d}</span>)}</div></div></div>
+      <div className="mt-6 border-t border-white/[0.07] pt-5"><div className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Project environments</div>{environments.length ? <div className="space-y-2">{environments.map(env=><div key={env.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-3"><div><div className="text-xs font-medium text-slate-200">{env.name}{env.is_default && <span className="ml-2 rounded bg-indigo-400/10 px-2 py-0.5 text-[9px] text-indigo-200">Default</span>}</div><div className="mt-1 break-all text-[10px] text-slate-500">{env.base_url}</div></div></div>)}</div> : <p className="text-[11px] text-slate-500">No environment records yet.</p>}
+      <form onSubmit={addEnvironment} className="mt-4 grid gap-2 md:grid-cols-[1fr_1.5fr_auto]"><input required value={newEnvironmentName} onChange={e=>setNewEnvironmentName(e.target.value)} placeholder="Environment name (e.g. QA)" className="rounded-lg border border-white/10 bg-[#090f19] px-3 py-2.5 text-[11px] outline-none"/><input required type="url" value={newEnvironmentUrl} onChange={e=>setNewEnvironmentUrl(e.target.value)} placeholder="https://qa.example.com" className="rounded-lg border border-white/10 bg-[#090f19] px-3 py-2.5 text-[11px] outline-none"/><button className="rounded-lg bg-indigo-400/15 px-3 py-2.5 text-[10px] font-semibold text-indigo-200">Add environment</button></form>{environmentError&&<p role="alert" className="mt-2 text-[10px] text-rose-300">{environmentError}</p>}</div>
+      <div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
     <div className="mb-6 grid gap-4 sm:grid-cols-3">{page.stats.map(([value,label])=><div key={label} className="panel rounded-2xl p-5"><div className="mb-4 text-[11px] text-slate-500">{label}</div><div className="text-2xl font-semibold tracking-tight">{value}</div><div className="mt-3 h-1 w-12 rounded-full bg-gradient-to-r from-indigo-400 to-teal-300"/></div>)}</div>
     <div className="panel overflow-hidden rounded-2xl"><div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center"><div><div className="text-sm font-semibold">{active}</div><div className="mt-1 text-[11px] text-slate-500">{loadingProjects ? "Loading…" : `${rows.length} records · ${mode} mode`}</div></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records..." className="w-full rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 sm:w-56"/></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600">{page.headers.map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row[0]} onClick={()=>active==="Projects"&&setSelectedProject(row[0])} className={active==="Projects"?"cursor-pointer border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]":"border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]"}><td className="px-5 py-4 text-[11px] font-medium text-slate-200">{row[0]}{active==="Projects"&&<span className="ml-2 text-indigo-300">↗</span>}</td>{row.slice(1).map((cell,i)=><td key={i} className="px-5 py-4 text-[11px] text-slate-400">{cell}</td>)}</tr>)}</tbody></table>{rows.length===0&&<div className="p-10 text-center text-xs text-slate-500">No records match your filter.</div>}</div></div>
     <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Live workspace data · Browser execution not enabled":"Prototype data · Backend integration in progress"}</span><span>BrowserPilot · v0.1.0</span></div>
