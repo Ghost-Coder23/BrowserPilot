@@ -25,8 +25,9 @@ export async function backendRequest(path: string, init: RequestInit = {}) {
       body: JSON.stringify({ refresh }), cache: "no-store",
     });
     if (refreshed.ok) {
-      rotated = await refreshed.json();
-      access = rotated.access;
+      const tokenData = await refreshed.json();
+      rotated = tokenData;
+      access = tokenData.access;
       response = await send(access);
     }
   }
