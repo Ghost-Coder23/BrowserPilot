@@ -47,7 +47,20 @@ type AuthoringTest = {
   id: string; title: string; description: string; status: string;
   draft_spec: { schema_version: number; steps: Array<Record<string, unknown>> };
   current_version_number: number | null;
+  current_version_id: string | null;
   updated_at: string;
+};
+type ExecutionRecord = {
+  id: string;
+  status: "queued" | "running" | "passed" | "failed" | "cancelled";
+  test_title: string;
+  version_number: number;
+  error_message: string;
+  result: {
+    duration_ms?: number;
+    steps?: Array<{ step_id: string; action: string; status: string; duration_ms?: number; error?: string; url?: string; failure_screenshot?: string; artifact?: string }>;
+    artifact_names?: string[];
+  };
 };
 
 function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
@@ -63,6 +76,7 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [latestRun, setLatestRun] = useState<ExecutionRecord | null>(null);
 
   const loadProjects = async () => {
     const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/`);
@@ -118,7 +132,23 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
     return () => { cancelled = true; };
   }, [workspaceId, projectId]);
 
+  useEffect(() => {
+    if (!latestRun || !projectId || !["queued", "running"].includes(latestRun.status)) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/${latestRun.id}/`);
+        const data = await response.json();
+        if (response.ok && !cancelled) setLatestRun(data);
+      } catch { /* The next poll will retry transient network errors. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 2500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [workspaceId, projectId, latestRun?.id, latestRun?.status]);
+
   const selectTest = (test: AuthoringTest) => {
+    setLatestRun(null);
     setSelected(test); setCreating(false); setTitle(test.title);
     setDescription(test.description || ""); setSpecText(JSON.stringify(test.draft_spec, null, 2));
     setError(""); setNotice("");
@@ -179,6 +209,22 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
       setNotice(`Published immutable version v${data.number}.`);
       await loadTests(projectId);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not publish this test."); }
+    finally { setSaving(false); }
+  };
+
+  const startExecution = async () => {
+    if (!selected?.current_version_id) return;
+    setError(""); setNotice(""); setSaving(true);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test_version: selected.current_version_id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data === "object" ? JSON.stringify(data) : "Could not queue execution.");
+      setLatestRun(data);
+      setNotice(`Execution queued for ${data.test_title} v${data.version_number}.`);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not queue execution."); }
     finally { setSaving(false); }
   };
 
@@ -250,9 +296,15 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
             <label className="block"><span className="mb-2 block text-[10px] font-medium text-slate-400">Description</span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={2} placeholder="What business outcome should this test verify?" className="w-full resize-y rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/></label>
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-medium text-slate-400">Structured steps · JSON</span><div className="flex gap-2"><button type="button" onClick={addNavigateStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Navigate</button><button type="button" onClick={addClickStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Click</button></div></div>
             <textarea spellCheck={false} value={specText} onChange={e=>setSpecText(e.target.value)} rows={15} className="w-full resize-y rounded-xl border border-white/10 bg-[#070c14] p-4 font-mono text-[11px] leading-relaxed text-indigo-100 outline-none focus:border-indigo-400/40" />
-            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-[10px] leading-relaxed text-slate-500">Supported actions include navigate, click, fill, select, check, uncheck, hover, press, scroll, wait, assertions and screenshot. Arbitrary JavaScript is not accepted. Browser execution is not connected yet.</div>
-            <div className="flex flex-wrap justify-between gap-2 pt-1"><button type="button" onClick={()=>{setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-400">Close</button><div className="flex flex-wrap gap-2">{!creating && selected?.status !== "archived" && <><button type="button" disabled={saving} onClick={()=>void archiveTest()} className="rounded-lg border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2.5 text-xs text-rose-300 disabled:opacity-50">Archive</button><button type="button" disabled={saving} onClick={()=>void publish()} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 disabled:opacity-50">Publish version</button></>}<button disabled={saving || (!creating && selected?.status === "archived")} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving…" : creating ? "Create draft" : "Save draft"}</button></div></div>
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-[10px] leading-relaxed text-slate-500">Supported actions include navigate, click, fill, select, check, uncheck, hover, press, scroll, wait, assertions and screenshot. Tests run against an immutable published version in a separate local Playwright worker.</div>
+            <div className="flex flex-wrap justify-between gap-2 pt-1"><button type="button" onClick={()=>{setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-400">Close</button><div className="flex flex-wrap gap-2">{!creating && selected?.status !== "archived" && <><button type="button" disabled={saving} onClick={()=>void archiveTest()} className="rounded-lg border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2.5 text-xs text-rose-300 disabled:opacity-50">Archive</button><button type="button" disabled={saving} onClick={()=>void publish()} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 disabled:opacity-50">Publish version</button></>}{!creating && selected?.current_version_id && selected?.status !== "archived" && <button type="button" disabled={saving || latestRun?.status === "queued" || latestRun?.status === "running"} onClick={()=>void startExecution()} className="flex items-center gap-2 rounded-lg bg-sky-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50"><Play size={12}/> Run v{selected.current_version_number}</button>}<button disabled={saving || (!creating && selected?.status === "archived")} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving…" : creating ? "Create draft" : "Save draft"}</button></div></div>
           </form>}
+        {latestRun && <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#080e18] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-xs font-semibold text-slate-200">Execution · v{latestRun.version_number}</div><div className="mt-1 text-[10px] text-slate-500">Run {latestRun.id.slice(0, 8)} · {latestRun.result?.duration_ms ? `${(latestRun.result.duration_ms / 1000).toFixed(1)}s` : "Waiting for worker"}</div></div><span className={`rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider ${latestRun.status === "passed" ? "bg-emerald-400/10 text-emerald-300" : latestRun.status === "failed" ? "bg-rose-400/10 text-rose-300" : "bg-sky-400/10 text-sky-300"}`}>{latestRun.status}</span></div>
+          {latestRun.error_message && <div className="mt-3 rounded-lg bg-rose-400/[0.06] p-3 text-[10px] text-rose-300">{latestRun.error_message}</div>}
+          {latestRun.result?.steps?.length ? <div className="mt-3 space-y-2">{latestRun.result.steps.map((step,index)=><div key={step.step_id} className="flex items-start gap-2 rounded-lg border border-white/[0.05] px-3 py-2"><span className={`mt-0.5 text-[10px] ${step.status === "passed" ? "text-emerald-300" : "text-rose-300"}`}>{step.status === "passed" ? "✓" : "×"}</span><div className="min-w-0 flex-1"><div className="text-[10px] font-medium text-slate-300">{index+1}. {step.action}</div>{step.error && <div className="mt-1 break-words text-[9px] text-rose-300">{step.error}</div>}{step.url && <div className="mt-1 truncate text-[9px] text-slate-600">{step.url}</div>}</div><span className="text-[9px] text-slate-600">{step.duration_ms ?? 0}ms</span></div>)}</div> : latestRun.status === "queued" || latestRun.status === "running" ? <div className="mt-3 flex items-center gap-2 text-[10px] text-sky-300"><Activity size={12} className="animate-pulse"/> Worker is processing this test. This panel refreshes automatically.</div> : null}
+          {latestRun.result?.artifact_names?.length ? <div className="mt-4"><div className="mb-2 text-[9px] font-semibold uppercase tracking-wider text-slate-500">Evidence</div><div className="flex flex-wrap gap-2">{latestRun.result.artifact_names.map(name=><a key={name} target="_blank" rel="noreferrer" href={`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/${latestRun.id}/artifacts/${encodeURIComponent(name)}/`} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-indigo-300 hover:bg-white/[0.04]">{name}</a>)}</div></div> : null}
+        </div>}
       </div>
     </div>}
   </div>;
