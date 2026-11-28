@@ -29,8 +29,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       body: JSON.stringify({ refresh }), cache: "no-store",
     });
     if (refreshed.ok) {
-      rotated = await refreshed.json();
-      access = rotated.access;
+      const tokenData = await refreshed.json();
+      rotated = tokenData;
+      access = tokenData.access;
       upstream = await send(access);
     }
   }
