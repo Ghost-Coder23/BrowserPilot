@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from .security import TargetBlocked, validate_request_target
 
@@ -13,7 +13,7 @@ class StepExecutionError(RuntimeError):
     pass
 
 
-def _locator(page, definition, allow_zero=False):
+def _locator(page, definition):
     strategy = definition["strategy"]
     value = definition["value"]
     if strategy == "role":
@@ -31,7 +31,7 @@ def _locator(page, definition, allow_zero=False):
     else:
         raise StepExecutionError(f"Unsupported locator strategy: {strategy}")
     count = locator.count()
-    if count > 1 or (count == 0 and not allow_zero):
+    if count > 1:
         raise StepExecutionError(
             f"Locator matched {count} elements; exactly one match is required. "
             "Use a more specific accessible locator."
@@ -78,7 +78,7 @@ def _execute_step(page, step, artifacts_dir, allowed_hosts):
     elif action == "wait":
         condition = step["condition"]
         if condition in {"visible", "hidden"}:
-            target = _locator(page, step["locator"], allow_zero=(condition == "hidden"))
+            target = _locator(page, step["locator"])
             target.wait_for(state=condition, timeout=timeout)
         elif condition == "url":
             page.wait_for_url(step.get("expected", "**/*"), timeout=timeout)
@@ -87,20 +87,18 @@ def _execute_step(page, step, artifacts_dir, allowed_hosts):
         elif condition == "timeout":
             page.wait_for_timeout(timeout)
     elif action == "assert_visible":
-        locator.wait_for(state="visible", timeout=timeout)
+        expect(locator).to_be_visible(timeout=timeout)
     elif action == "assert_text":
-        actual = locator.inner_text(timeout=timeout)
         expected = step["expected"]
-        matches = actual == expected if step.get("exact", False) else expected in actual
-        if not matches:
-            raise StepExecutionError(f"Text assertion failed. Expected {expected!r}; received {actual[:300]!r}.")
+        if step.get("exact", False):
+            expect(locator).to_have_text(expected, timeout=timeout)
+        else:
+            expect(locator).to_contain_text(expected, timeout=timeout)
     elif action == "assert_url":
         if step["expected"] not in page.url:
             raise StepExecutionError(f"URL assertion failed. Expected {step['expected']!r}; received {page.url!r}.")
     elif action == "assert_value":
-        actual = locator.input_value(timeout=timeout)
-        if actual != step["expected"]:
-            raise StepExecutionError(f"Value assertion failed. Expected {step['expected']!r}; received {actual!r}.")
+        expect(locator).to_have_value(step["expected"], timeout=timeout)
     elif action == "screenshot":
         filename = _safe_filename(step.get("name"), step["id"])
         page.screenshot(path=str(artifacts_dir / filename), full_page=True)
