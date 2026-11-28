@@ -30,11 +30,12 @@ Edit `.env` and set:
 Generate Django and vault keys without putting them in Git:
 
 ```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(64))"
-docker compose run --rm api python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python3 -c "import secrets; print(secrets.token_hex(32))"
+docker compose --env-file .env -f infra/docker-compose.yml build api
+docker compose --env-file .env -f infra/docker-compose.yml run --rm api python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-The second command requires the image to have been built once. Alternatively generate the Fernet key with Python after installing the `cryptography` package. Keep a secure offline backup of the vault key. Losing it makes saved credentials unrecoverable. Never paste secrets into source files, GitHub commits or chat.
+The first command generates a high-entropy alphanumeric password suitable for the Compose database URL. The Django secret can use the same command output. The final command builds the backend image if needed and prints a Fernet key; copy it into `.env` without committing it. Keep a secure offline backup of the vault key. Losing it makes saved credentials unrecoverable. Never paste secrets into source files, GitHub commits or chat.
 
 ## Build and start
 
