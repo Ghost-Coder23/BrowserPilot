@@ -56,6 +56,7 @@ class AIProjectMixin:
         if not allowed_hosts:
             from urllib.parse import urlsplit
             allowed_hosts.add(urlsplit(project.application_url).hostname)
+        credentials = credentials or {}
         try:
             return observe_page(target_url or project.application_url, allowed_hosts, credentials=credentials)
         except ObservationError as exc:
@@ -63,6 +64,8 @@ class AIProjectMixin:
                 "BrowserPilot could not inspect this application. Check that Chromium is installed, "
                 "the project URL is reachable, and its hostname is approved. " + str(exc)
             ) from exc
+        finally:
+            credentials.clear()
 
 
 class AIObserveView(AIProjectMixin, APIView):
