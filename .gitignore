@@ -25,6 +25,7 @@ dist/
 Thumbs.db
 
 # Runtime artifacts
+backend/media/
 artifacts/
 playwright-report/
 test-results/
