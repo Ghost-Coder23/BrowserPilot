@@ -25,7 +25,7 @@ BrowserPilot is being built to turn plain-English instructions into real browser
 | Live page observation of visible controls | Implemented |
 | AI one-time task queue | Implemented |
 | AI reusable test draft generation | Implemented |
-| Environment-scoped encrypted credential vault and login placeholders | Authenticated page observation and fresh-session login replay | Implemented |
+| Environment-scoped encrypted credential vault and authenticated login replay | Implemented |
 | Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
 | Customer local agent for private apps | Not yet implemented |
 | Live WebSocket streaming, distributed workers and retries | Planned |
