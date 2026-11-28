@@ -28,7 +28,8 @@ BrowserPilot is being built to turn plain-English instructions into real browser
 | Environment-scoped encrypted credential vault and authenticated login replay | Implemented |
 | Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
 | Customer local agent for private apps | Not yet implemented |
-| Dockerfiles, PostgreSQL Compose stack and single-worker deployment guide | Added; clean VPS verification pending |\n| Live WebSocket streaming, distributed workers and retries | Planned |
+| Dockerfiles, PostgreSQL Compose stack and single-worker deployment guide | Added; clean VPS verification pending |
+| Live WebSocket streaming, distributed workers and retries | Planned |
 
 The observer uses a fresh isolated browser session. When it recognizes a login form and the selected environment has saved credentials, it signs in transiently to inspect the authenticated page. The execution worker repeats sign-in in its own fresh session before running the workflow. Existing browser profiles, MFA/SSO and local/private targets need later milestones.
 
@@ -74,7 +75,8 @@ The selected default is **trusted**: routine, validated workflows can run withou
 - [Architecture](docs/architecture.md)
 - [AI execution workflow](docs/ai-execution.md)
 - [Live browser execution and security](docs/live-browser-execution.md)
-- [Browser worker guide](engine/README.md)\n- [Single-VPS Docker deployment guide](docs/deployment.md)
+- [Browser worker guide](engine/README.md)
+- [Single-VPS Docker deployment guide](docs/deployment.md)
 - [Backend setup](backend/README.md)
 - [Frontend setup](frontend/README.md)
 
