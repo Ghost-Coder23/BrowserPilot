@@ -8,7 +8,7 @@ from django.utils import timezone
 from urllib.parse import urlsplit
 
 from executions.models import ExecutionRun
-from engine.executor import execute_test
+from engine.executor import execute_test\nfrom projects.models import ProjectEnvironment, ProjectSecret\nfrom projects.vault import decrypt_secret
 
 
 class Command(BaseCommand):
@@ -52,7 +52,7 @@ class Command(BaseCommand):
         primary_host = (urlsplit(run.project.application_url).hostname or "").lower().rstrip(".")
         if primary_host:
             allowed_hosts.add(primary_host)
-        artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
+        environment = run.environment or run.project.environments.filter(is_default=True).first()\n        secrets = {}\n        if environment:\n            secrets = {item.name: decrypt_secret(item.encrypted_value) for item in ProjectSecret.objects.filter(environment=environment)}\n        start_url = environment.base_url if environment else run.project.application_url\n        artifacts_dir = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id)
         try:
             result = execute_test(
                 spec=run.test_version.spec,
