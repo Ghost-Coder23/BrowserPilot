@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from engine.observer import ObservationError, observe_page
 from executions.models import ExecutionRun
 from projects.models import Project, ProjectEnvironment, ProjectSecret
+from projects.vault import decrypt_secret
 from tests_app.models import TestCase, TestVersion
 from tests_app.spec import validate_test_spec
 from workspaces.models import Workspace
@@ -41,7 +42,13 @@ class AIProjectMixin:
             pk=project_id,
         )
 
-    def observe(self, project, target_url=None):
+    def environment_credentials(self, environment):
+        return {
+            item.name: decrypt_secret(item.encrypted_value)
+            for item in ProjectSecret.objects.filter(environment=environment)
+        }
+
+    def observe(self, project, target_url=None, credentials=None):
         if project.status != Project.Status.ACTIVE:
             from rest_framework.exceptions import ValidationError
             raise ValidationError("Only active projects can be observed or planned.")
@@ -50,7 +57,7 @@ class AIProjectMixin:
             from urllib.parse import urlsplit
             allowed_hosts.add(urlsplit(project.application_url).hostname)
         try:
-            return observe_page(target_url or project.application_url, allowed_hosts)
+            return observe_page(target_url or project.application_url, allowed_hosts, credentials=credentials)
         except ObservationError as exc:
             raise BrowserUnavailable(
                 "BrowserPilot could not inspect this application. Check that Chromium is installed, "
@@ -64,7 +71,11 @@ class AIObserveView(AIProjectMixin, APIView):
         environment_id = request.data.get("environment_id")
         environment = get_object_or_404(ProjectEnvironment, project=project, pk=environment_id) if environment_id else project.environments.filter(is_default=True).first()
         target_url = environment.base_url if environment else project.application_url
-        observation = self.observe(project, target_url)
+        try:
+            credentials = self.environment_credentials(environment) if environment else {}
+        except Exception as exc:
+            raise BrowserUnavailable("BrowserPilot could not unlock credentials for this environment. Check the vault key configuration.") from exc
+        observation = self.observe(project, target_url, credentials=credentials)
         return Response({
             "observed": True,
             "project_id": str(project.id),
@@ -82,8 +93,12 @@ class AIPlanView(AIProjectMixin, APIView):
         environment = get_object_or_404(ProjectEnvironment, project=project, pk=serializer.validated_data["environment_id"]) if serializer.validated_data.get("environment_id") else project.environments.filter(is_default=True).first()
         if environment is None:
             raise ValidationError({"environment_id": "This project has no configured environment."})
-        observation = self.observe(project, environment.base_url)
         secret_aliases = list(ProjectSecret.objects.filter(environment=environment).values_list("name", flat=True))
+        try:
+            credentials = self.environment_credentials(environment)
+        except Exception as exc:
+            raise BrowserUnavailable("BrowserPilot could not unlock credentials for this environment. Check the vault key configuration.") from exc
+        observation = self.observe(project, environment.base_url, credentials=credentials)
         page_context = (
             f"Page title: {observation['title']}\n"
             f"Current URL: {observation['url']}\n"
@@ -91,6 +106,17 @@ class AIPlanView(AIProjectMixin, APIView):
             f"Visible controls (JSON): {observation['controls']}\n"
             f"Available credential aliases (names only; never values): {secret_aliases}. "
             "Use {{secret:alias}} as the fill value for matching credential fields. Never request or infer secret values."
+        )
+        if observation.get("login_page"):
+            login = observation["login_page"]
+            page_context += (
+                f"\\nLogin page observed before server-side sign-in: title={login['title']}, "
+                f"url={login['url']}, text={login['text']}, controls={login['controls']}. "
+                "A server-side observation successfully attempted sign-in using saved credentials. "
+                "The execution run starts fresh, so include the login form fill and submit steps first, "
+                "using the exact secret placeholders, then perform the requested workflow using the authenticated page controls."
+            )
+        page_context += (
         )
         extra_context = serializer.validated_data.get("page_context", "").strip()
         if extra_context:
