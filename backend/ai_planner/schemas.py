@@ -46,7 +46,6 @@ def trusted_execution_check(instruction, sensitive_steps, environment):
     for item in sensitive_steps:
         if item["risk"] == "high":
             return False, "A high-impact action requires an explicit workspace authorization grant."
-        verb = item["action_label"] if "action_label" in item else None
         if item["risk"] == "medium":
             labels = re.compile(r"\b(confirm|approve|validate|post|submit|finali[sz]e)\b", re.IGNORECASE)
             if not labels.search(instruction):
