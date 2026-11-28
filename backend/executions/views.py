@@ -84,4 +84,8 @@ class ExecutionArtifactView(WorkspaceExecutionMixin, APIView):
         artifact_path = Path(settings.MEDIA_ROOT) / "browserpilot-runs" / str(run.id) / filename
         if not artifact_path.is_file():
             raise Http404
-        return FileResponse(artifact_path.open("rb"), content_type="image/png", filename=filename)
+        content_type = "video/webm" if artifact_path.suffix.lower() == ".webm" else "image/png"
+        response = FileResponse(artifact_path.open("rb"), content_type=content_type, filename=filename)
+        if content_type.startswith("video/"):
+            response["Accept-Ranges"] = "bytes"
+        return response
