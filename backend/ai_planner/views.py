@@ -159,7 +159,7 @@ class AIPlanView(AIProjectMixin, APIView):
                 "title": observation["title"],
                 "url": observation["url"],
                 "control_count": observation["control_count"],
-                "authenticated_observation": bool(observation.get("authentication_attempted")),
+                "login_attempted": bool(observation.get("authentication_attempted")),
             },
             "execution_available": True,
             "message": (
