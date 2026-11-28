@@ -73,6 +73,8 @@ class AIPlanView(AIProjectMixin, APIView):
         serializer = PlanRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         project = self.get_project(workspace_id, project_id, request)
+        if project.status != Project.Status.ACTIVE:
+            raise ValidationError("Only active projects can be planned.")
         page_context = serializer.validated_data.get("page_context", "")
         observation = None
         if not page_context.strip():
