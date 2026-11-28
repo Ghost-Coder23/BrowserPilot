@@ -194,7 +194,15 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                         raise StepExecutionError(security_errors[-1])
                 except (Exception,) as exc:
                     entry["status"] = "failed"
-                    entry["error"] = str(exc)[:1000]
+                    is_secret_fill = (
+                        step.get("action") == "fill"
+                        and isinstance(step.get("value"), str)
+                        and step["value"].startswith("{{secret:")
+                    )
+                    entry["error"] = (
+                        "Credential field fill failed; secret value redacted."
+                        if is_secret_fill else str(exc)[:1000]
+                    )
                     status = "failed"
                 entry["duration_ms"] = round((time.monotonic() - step_started) * 1000)
                 entry["video_end_ms"] = max(0, round((time.monotonic() - recording_started) * 1000))
