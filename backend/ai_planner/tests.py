@@ -71,7 +71,7 @@ class AIPlanSchemaTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["approval_policy"], "trusted")
-        self.assertFalse(response.data["eligible_for_trusted_execution"])
+        self.assertTrue(response.data["eligible_for_trusted_execution"])
         self.assertFalse(response.data["execution_available"])
         self.assertEqual(response.data["sensitive_steps"][0]["step_id"], "confirm-order")
 
