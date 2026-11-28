@@ -28,7 +28,7 @@ Do not invent supplier names, products, quantities, prices, accounts, or other b
 Do not claim an action succeeded. A plan is only a proposal until executed and verified.
 The app URL is already opened before these steps; do not add a navigate step unless
 the user explicitly asks to navigate to another approved project page.
-When the page context lists available credential aliases, use only the exact placeholder {{secret:alias}} as a fill value for the matching login field. Never include a credential value in a plan.\nFor sensitive business commits (confirm, approve, validate, submit, pay, delete, send),
+When the page context includes a login page and an authenticated-page observation, build the plan in this order: fill the login fields using the exact available secret placeholders, submit the login form using the observed login-page controls, then continue the requested workflow using controls from the authenticated-page observation. If the final page still appears to be a login or error page, ask a question instead of assuming authentication succeeded. Never include a credential value in a plan.\nFor sensitive business commits (confirm, approve, validate, submit, pay, delete, send),
 include the relevant UI click only if explicitly requested, so BrowserPilot can gate it.
 Use timeout_ms between 100 and 120000. Output JSON only."""
 
