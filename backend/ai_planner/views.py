@@ -3,6 +3,7 @@ import uuid
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,6 +18,12 @@ from tests_app.permissions import CanManageTests
 from .provider import generate_plan
 from .schemas import trusted_execution_check, validate_plan
 from .serializers import ExecuteTaskSerializer, PlanRequestSerializer
+
+
+class BrowserUnavailable(APIException):
+    status_code = 503
+    default_detail = "Browser observation is unavailable."
+    default_code = "browser_unavailable"
 
 
 class AIProjectMixin:
@@ -40,8 +47,7 @@ class AIProjectMixin:
         try:
             return observe_page(project.application_url, allowed_hosts)
         except ObservationError as exc:
-            from rest_framework.exceptions import ServiceUnavailable
-            raise ServiceUnavailable(
+            raise BrowserUnavailable(
                 "BrowserPilot could not inspect this application. Check that Chromium is installed, "
                 "the project URL is reachable, and its hostname is approved. " + str(exc)
             ) from exc
@@ -80,6 +86,9 @@ class AIPlanView(AIProjectMixin, APIView):
             mode=serializer.validated_data["mode"],
         )
         validated = validate_plan(generated, project)
+        eligible, eligibility_reason = trusted_execution_check(
+            serializer.validated_data["instruction"], validated["sensitive_steps"], project.environment
+        )
         return Response({
             "mode": serializer.validated_data["mode"],
             "approval_policy": "trusted",
@@ -89,6 +98,8 @@ class AIPlanView(AIProjectMixin, APIView):
             "summary": validated["summary"],
             "spec": validated["spec"],
             "sensitive_steps": validated["sensitive_steps"],
+            "eligible_for_trusted_execution": eligible,
+            "eligibility_reason": eligibility_reason,
             "page_observed": observation is not None,
             "observed_page": {
                 "title": observation["title"],
