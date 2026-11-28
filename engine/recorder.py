@@ -86,7 +86,6 @@ class BrowserRecorder:
 
     def _guard_request(self, route):
         try:
-            from .security import validate_request_target
             validate_request_target(route.request.url, self.allowed_hosts)
             route.continue_()
         except TargetBlocked as exc:
@@ -117,7 +116,6 @@ class BrowserRecorder:
         step_id = f"recorded-{self._seen:03d}-{len(event.get('url', '')):02d}"
         if action == "navigate":
             url = event.get("url", "")
-            from .security import validate_request_target
             validate_request_target(url, self.allowed_hosts)
             return {"id": step_id, "action": "navigate", "url": url, "wait_until": "domcontentloaded"}
         if action not in {"click", "fill", "select", "check", "uncheck", "press", "scroll"}:
