@@ -69,7 +69,8 @@ def trusted_execution_check(instruction, sensitive_steps, environment):
             return False, "A high-impact action requires an explicit workspace authorization grant."
         if item["risk"] == "medium":
             trigger = item.get("trigger")
-            requested = re.compile(r"\b" + re.escape(trigger) + r"\b", re.IGNORECASE) if trigger else None
+            terms = ("create", "save") if trigger in {"create", "save"} else ((trigger,) if trigger else ())
+            requested = re.compile(r"\b(?:" + "|".join(re.escape(term) for term in terms) + r")\b", re.IGNORECASE) if terms else None
             if not requested or not requested.search(instruction):
                 return False, "The instruction did not explicitly request this business-commit action."
     return True, ""
