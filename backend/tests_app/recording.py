@@ -31,7 +31,8 @@ def build_recorded_spec(events, allowed_hosts):
                     raise serializers.ValidationError({"events": f"Event {index} is missing a locator."})
                 step["locator"] = locator
                 if action in {"fill", "select"}:
-                    step["value"] = event.get("value", "{{REPLACE_ME}}")
+                    candidate = event.get("value")
+                    step["value"] = candidate if candidate in {"{{REPLACE_ME}}", "{{REDACTED}}"} else "{{REPLACE_ME}}"
                 if action == "press":
                     step["key"] = event.get("key", "Enter")
         else:
