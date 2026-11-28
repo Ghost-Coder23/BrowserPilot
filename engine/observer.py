@@ -82,6 +82,39 @@ def summarize_page(page):
     }
 
 
+def authenticate_page(page, credentials, timeout_ms=8000):
+    """Fill a visible login form with environment credentials without returning their values."""
+    credentials = credentials or {}
+    password_alias = next((key for key in credentials if key == "password" or key.endswith("_password")), None)
+    username_alias = next((key for key in credentials if key in {"username", "login", "email"} or key.endswith(("_username", "_login", "_email"))), None)
+    password_input = page.locator('input[type="password"]:visible').first
+    aliases_used = []
+    if not password_alias or not password_input.count():
+        return aliases_used
+    username_input = page.locator(
+        'input[type="email"]:visible, input[autocomplete="username"]:visible, '
+        'input[name*="login" i]:visible, input[name*="user" i]:visible, '
+        'input[type="text"]:visible'
+    ).first
+    if username_alias and username_input.count():
+        username_input.fill(credentials[username_alias], timeout=timeout_ms)
+        aliases_used.append(username_alias)
+    password_input.fill(credentials[password_alias], timeout=timeout_ms)
+    aliases_used.append(password_alias)
+    form = password_input.locator("xpath=ancestor::form[1]")
+    submit = form.locator('button[type="submit"], input[type="submit"]') if form.count() else page.locator('button[type="submit"], input[type="submit"]')
+    if submit.count():
+        submit.first.click(timeout=timeout_ms)
+    else:
+        password_input.press("Enter", timeout=timeout_ms)
+    try:
+        page.wait_for_load_state("domcontentloaded", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(1200)
+    return aliases_used
+
+
 def observe_page(start_url, allowed_hosts, timeout_ms=25000, credentials=None):
     """Open a project URL, optionally authenticate with server-side credentials, and inspect the visible UI."""
     allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts if host}
@@ -105,35 +138,8 @@ def observe_page(start_url, allowed_hosts, timeout_ms=25000, credentials=None):
             page.goto(start_url, wait_until="domcontentloaded", timeout=timeout_ms)
             page.locator("body").wait_for(state="visible", timeout=timeout_ms)
             login_summary = summarize_page(page)
-            credentials = credentials or {}
-            password_alias = next((key for key in credentials if key == "password" or key.endswith("_password")), None)
-            username_alias = next((key for key in credentials if key in {"username", "login", "email"} or key.endswith(("_username", "_login", "_email"))), None)
-            password_input = page.locator('input[type="password"]:visible').first
-            authentication_attempted = False
-            aliases_used = []
-            if password_alias and password_input.count():
-                username_input = page.locator(
-                    'input[type="email"]:visible, input[autocomplete="username"]:visible, '
-                    'input[name*="login" i]:visible, input[name*="user" i]:visible, '
-                    'input[type="text"]:visible'
-                ).first
-                if username_alias and username_input.count():
-                    username_input.fill(credentials[username_alias], timeout=8000)
-                    aliases_used.append(username_alias)
-                password_input.fill(credentials[password_alias], timeout=8000)
-                aliases_used.append(password_alias)
-                authentication_attempted = True
-                form = password_input.locator("xpath=ancestor::form[1]")
-                submit = form.locator('button[type="submit"], input[type="submit"]') if form.count() else page.locator('button[type="submit"], input[type="submit"]')
-                if submit.count():
-                    submit.first.click(timeout=8000)
-                else:
-                    password_input.press("Enter", timeout=8000)
-                try:
-                    page.wait_for_load_state("domcontentloaded", timeout=5000)
-                except Exception:
-                    pass
-                page.wait_for_timeout(1200)
+            aliases_used = authenticate_page(page, credentials)
+            authentication_attempted = bool(aliases_used)
             result = summarize_page(page)
             if authentication_attempted:
                 result["login_page"] = login_summary
