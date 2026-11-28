@@ -14,10 +14,13 @@ def classify_sensitive_steps(steps):
     sensitive = []
     for index, step in enumerate(steps):
         locator = step.get("locator") or {}
-        searchable = " ".join(str(value) for value in (
-            step.get("action", ""), locator.get("name", ""), locator.get("value", ""),
-            step.get("expected", ""), step.get("value", ""), step.get("name", ""),
-        ))
+        # Only classify the intent of an activating control. Field labels and
+        # user-entered values (for example, an Odoo "Email" login field) are not
+        # business actions and must not trigger the high-impact policy.
+        control_text = ""
+        if step.get("action") in {"click", "check", "uncheck"}:
+            control_text = " ".join(str(locator.get(key, "")) for key in ("name", "value"))
+        searchable = " ".join((str(step.get("action", "")), control_text))
         high_match = HIGH_RISK.search(searchable)
         medium_match = MEDIUM_RISK.search(searchable)
         if high_match:
