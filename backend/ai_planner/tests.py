@@ -75,6 +75,47 @@ class AIPlanSchemaTests(TestCase):
         self.assertFalse(response.data["execution_available"])
         self.assertEqual(response.data["sensitive_steps"][0]["step_id"], "confirm-order")
 
+    @patch("ai_planner.views.observe_page")
+    def test_observe_endpoint_returns_sanitized_page_summary(self, observe_page):
+        observe_page.return_value = {
+            "title": "ERP Login", "url": "https://erp.example.com/login",
+            "text": "Sign in", "controls": [{"role": "textbox", "name": "Username"}],
+            "control_count": 1, "observation": "Read-only",
+        }
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/observe/",
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["observed"])
+        self.assertEqual(response.data["page"]["title"], "ERP Login")
+
+    @patch("ai_planner.views.generate_plan")
+    @patch("ai_planner.views.observe_page")
+    def test_plan_automatically_observes_project_when_context_missing(self, observe_page, generate_plan):
+        observe_page.return_value = {
+            "title": "Purchases", "url": "https://erp.example.com/web",
+            "text": "Purchase Orders", "controls": [{"role": "link", "name": "Purchase Orders"}],
+            "control_count": 1,
+        }
+        generate_plan.return_value = {
+            "summary": "Open Purchase Orders", "questions": [],
+            "steps": [{"id": "open-po", "action": "click",
+                       "locator": {"strategy": "role", "value": "link", "name": "Purchase Orders"}}],
+        }
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
+            {"instruction": "Open Purchase Orders", "mode": "task"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["page_observed"])
+        self.assertIn("Purchase Orders", generate_plan.call_args.kwargs["page_context"])
+
     def test_trusted_policy_allows_explicit_confirm_in_staging(self):
         sensitive = [{"step_id": "confirm", "risk": "medium"}]
         allowed, reason = trusted_execution_check("Create and confirm the purchase order", sensitive, "staging")
@@ -151,7 +192,7 @@ class AIPlanSchemaTests(TestCase):
         client.force_authenticate(self.user)
         response = client.post(
             f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
-            {"instruction": "Open Purchases and create a new order", "mode": "task"},
+            {"instruction": "Open Purchases and create a new order", "mode": "task", "page_context": "Fixture controls: Purchases"},
             format="json",
         )
         # Provider configuration is checked only after project/workspace authorization.
