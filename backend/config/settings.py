@@ -3,6 +3,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
+from cryptography.fernet import Fernet
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -12,8 +13,14 @@ sys.path.insert(0, str(BASE_DIR.parent))
 load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
-if not DEBUG and SECRET_KEY == "unsafe-development-key-change-me":
-    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a strong random value outside development.")
+if not DEBUG:
+    if SECRET_KEY == "unsafe-development-key-change-me" or SECRET_KEY.startswith("replace-with-") or len(SECRET_KEY) < 50:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique random value of at least 50 characters outside development.")
+    vault_key = os.getenv("BROWSERPILOT_VAULT_KEY", "").strip()
+    try:
+        Fernet(vault_key.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        raise ImproperlyConfigured("Set BROWSERPILOT_VAULT_KEY to a valid Fernet key before starting BrowserPilot outside development.")
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
 
 INSTALLED_APPS = [
