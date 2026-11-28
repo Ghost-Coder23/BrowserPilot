@@ -333,6 +333,12 @@ type AIPlan = {
 function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
   const [projects, setProjects] = useState<Array<{id:string;name:string}>>([]);
   const [projectId, setProjectId] = useState("");
+  const [environments, setEnvironments] = useState<Array<{id:string;name:string;base_url:string;is_default:boolean}>>([]);
+  const [environmentId, setEnvironmentId] = useState("");
+  const [secretAliases, setSecretAliases] = useState<Array<{id:string;name:string}>>([]);
+  const [secretName, setSecretName] = useState("");
+  const [secretValue, setSecretValue] = useState("");
+  const [savingSecret, setSavingSecret] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [mode, setMode] = useState<"task"|"test">("task");
   const [pageContext, setPageContext] = useState("");
@@ -359,6 +365,51 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
       }).catch(err=>{if(!cancelled)setError(err.message || "Could not load projects.");});
     return ()=>{cancelled=true;};
   }, [workspaceId]);
+  useEffect(() => {
+    if (!projectId) { setEnvironments([]); setEnvironmentId(""); return; }
+    let cancelled = false;
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load environments.");
+        const items = Array.isArray(data) ? data : (data.results || []);
+        if (!cancelled) {
+          setEnvironments(items);
+          setEnvironmentId(current => current && items.some((item:any)=>item.id===current) ? current : (items.find((item:any)=>item.is_default)?.id || items[0]?.id || ""));
+        }
+      }).catch(err => { if (!cancelled) setError(err.message || "Could not load environments."); });
+    return () => { cancelled = true; };
+  }, [workspaceId, projectId]);
+  useEffect(() => {
+    if (!projectId || !environmentId) { setSecretAliases([]); return; }
+    let cancelled = false;
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/${environmentId}/secrets/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load saved credential names.");
+        if (!cancelled) setSecretAliases(Array.isArray(data) ? data : []);
+      }).catch(err => { if (!cancelled) setError(err.message || "Could not load credentials."); });
+    return () => { cancelled = true; };
+  }, [workspaceId, projectId, environmentId]);
+  const saveSecret = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!projectId || !environmentId || !secretName.trim() || !secretValue) return;
+    setSavingSecret(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/${environmentId}/secrets/`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({name: secretName.trim().toLowerCase(), value: secretValue}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not save credential.");
+      setSecretName(""); setSecretValue("");
+      const refreshed = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/environments/${environmentId}/secrets/`);
+      const list = await refreshed.json();
+      if (refreshed.ok) setSecretAliases(Array.isArray(list) ? list : []);
+      setNotice(`Credential "${data.name}" saved. Its value will not be shown again.`);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not save credential."); }
+    finally { setSavingSecret(false); }
+  };
   const observe = async () => {
     if (!projectId) return;
     setObserving(true); setError(""); setNotice(""); setPlan(null); setLatestRun(null);
@@ -393,7 +444,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
     try {
       const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/execute/`, {
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({instruction,summary:plan.summary,spec:plan.spec}),
+        body:JSON.stringify({instruction,summary:plan.summary,spec:plan.spec,environment_id:environmentId}),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || JSON.stringify(data) || "Could not queue the task.");
@@ -407,7 +458,7 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
     try {
       const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/plan/`, {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({instruction,mode,page_context:pageContext}),
+        body:JSON.stringify({instruction,mode,page_context:pageContext,environment_id:environmentId}),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data === "object" ? (data.detail || JSON.stringify(data)) : "AI planning failed.");
@@ -451,6 +502,12 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
             </div>
           </div>
         </div>
+        <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Target environment</span>
+          <select required value={environmentId} onChange={e=>{setEnvironmentId(e.target.value);setPlan(null);setLatestRun(null);}} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50">
+            {environments.map(environment=><option key={environment.id} value={environment.id}>{environment.name} · {environment.base_url}</option>)}
+          </select>
+          <p className="mt-1 text-[10px] text-slate-600">Each environment has its own URL and isolated credentials.</p>
+        </label>
         <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">What should BrowserPilot do?</span>
           <textarea required minLength={8} maxLength={6000} rows={5} value={instruction} onChange={e=>setInstruction(e.target.value)} placeholder="Example: Open Purchases, create a purchase order for the supplier and products I specify, confirm it, then print the order…" className="w-full resize-y rounded-xl border border-white/10 bg-[#080e18] p-4 text-sm leading-relaxed text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/>
         </label>
@@ -465,6 +522,16 @@ function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
     </form>
+    <section className="panel rounded-2xl p-5 md:p-6">
+      <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-slate-100">Environment credentials</h2><p className="mt-1 text-[11px] text-slate-500">Store login values securely for the selected environment. AI sees aliases only; values are never returned after saving.</p></div><span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.05] px-2.5 py-1 text-[9px] text-emerald-200">Encrypted vault</span></div>
+      <form onSubmit={saveSecret} className="grid gap-3 sm:grid-cols-[1fr_1.3fr_auto]">
+        <input required pattern="[a-z][a-z0-9_]{1,63}" value={secretName} onChange={e=>setSecretName(e.target.value)} placeholder="odoo_username" className="min-w-0 rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/>
+        <input required type="password" autoComplete="new-password" value={secretValue} onChange={e=>setSecretValue(e.target.value)} placeholder="Credential value (hidden)" className="min-w-0 rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/>
+        <button disabled={savingSecret || !environmentId} className="rounded-lg bg-indigo-400/15 px-4 py-3 text-xs font-semibold text-indigo-200 disabled:opacity-50">{savingSecret?"Saving…":"Save credential"}</button>
+      </form>
+      <div className="mt-4 flex flex-wrap items-center gap-2"><span className="text-[10px] text-slate-500">Available aliases:</span>{secretAliases.length ? secretAliases.map(item=><span key={item.id} className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-slate-300">{item.name}</span>) : <span className="text-[10px] text-slate-600">No credentials saved for this environment.</span>}</div>
+      <p className="mt-3 text-[10px] leading-relaxed text-slate-600">Use an alias in your instruction, for example “sign in using odoo_username and odoo_password”. BrowserPilot inserts {{secret:alias}} placeholders into fill actions. Never paste passwords into the instruction or AI chat.</p>
+    </section>
     {observedPage && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300/15 bg-emerald-300/[0.04] p-3 text-[10px] text-emerald-200"><CheckCircle2 size={14}/><span className="font-semibold">{observedPage.title || "Application inspected"}</span><span className="text-slate-500">{observedPage.control_count} visible controls</span><span className="ml-auto max-w-full truncate text-slate-500">{observedPage.url}</span></div>}
     {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-4 text-xs text-rose-300">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 text-xs text-emerald-300">{notice}</div>}
