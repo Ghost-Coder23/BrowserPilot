@@ -45,6 +45,13 @@ class ExecutionApiTests(TestCase):
         response = self.client.post(self.url, {}, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_viewer_cannot_queue_execution(self):
+        viewer = User.objects.create_user(username="readonly", password="Strong-test-pass-123")
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=viewer, role="viewer")
+        self.client.force_authenticate(viewer)
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 403)
+
     def test_run_cannot_use_version_from_another_project(self):
         other_project = Project.objects.create(
             workspace=self.workspace, name="Other", application_url="https://other.example.com", created_by=self.owner
