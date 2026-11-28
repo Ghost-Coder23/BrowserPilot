@@ -63,6 +63,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
     if (active !== "Projects" || !workspaceId) return;
     let cancelled = false;
     setLoadingProjects(true);
+    setProjects([]); setSelectedProject(null); setApiError("");
     fetch(`/api/backend/workspaces/${workspaceId}/projects`)
       .then(async response => {
         const data = await response.json();
@@ -71,7 +72,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
         if (!cancelled) setProjects(items.map((p: any) => ({
           id: p.id, name: p.name, description: p.description || "", url: p.application_url,
           environment: p.environment.charAt(0).toUpperCase() + p.environment.slice(1),
-          domains: p.allowed_hosts || [], tests: "—", lastRun: "—", health: p.status === "active" ? "Ready" : p.status, status: p.status,
+          domains: p.allowed_hosts || [], tests: "—", lastRun: "—", health: p.status === "active" ? "Configured" : p.status, status: p.status,
         })));
       })
       .catch(error => { if (!cancelled) setApiError(error.message || "Could not load projects."); })
@@ -91,7 +92,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
     "Settings":{title:"Workspace settings",description:"Configure execution limits, security, browser defaults and artifact retention.",action:"Edit settings",stats:[["7 days","Artifact retention"],["2","Max concurrency"],["Hybrid","AI billing"]],headers:["SETTING","CURRENT VALUE","DESCRIPTION"],rows:[["Execution concurrency","2 parallel sessions","Workspace limit"],["Default browser","Chromium","Browser used for new runs"],["Artifact retention","7 days","Evidence retention policy"]]}
   };
   const projectRows = projects.map(p=>[p.name,p.environment,p.tests,p.lastRun,p.health]);
-  const page = active==="Projects" ? {title:"Your projects",description:"Connect applications and group the workflows you need to validate.",action:"New project",stats:[[String(projects.length),"Total projects"],[String(new Set(projects.map(p=>p.environment)).size),"Environments"],[String(projects.filter(p=>p.health!=="Connected").length),"Need attention"]],headers:["PROJECT","ENVIRONMENT","TESTS","LAST RUN","HEALTH"],rows:projectRows} : pages[active] || pages["Test library"];
+  const page = active==="Projects" ? {title:"Your projects",description:"Connect applications and group the workflows you need to validate.",action:"New project",stats:[[String(projects.length),"Total projects"],[String(new Set(projects.map(p=>p.environment)).size),"Environments"],[String(projects.filter(p=>p.status!=="active").length),"Need attention"]],headers:["PROJECT","ENVIRONMENT","TESTS","LAST RUN","HEALTH"],rows:projectRows} : pages[active] || pages["Test library"];
   const rows = page.rows.filter(row=>row.join(" ").toLowerCase().includes(search.toLowerCase()));
   const closeForm = () => {setCreating(false);setEditing(false);setError("");setName("");setDescription("");setUrl("");setEnvironment("Staging");setDomains("");};
   const submitProject = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -110,7 +111,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.name?.[0] || data.application_url?.[0] || data.detail || "Project could not be created.");
-      const project: ProjectRecord = { id: data.id, name: data.name, description: data.description || "", url: data.application_url, environment: data.environment.charAt(0).toUpperCase() + data.environment.slice(1), domains: data.allowed_hosts || hostList, tests: "—", lastRun: "—", health: data.status === "active" ? "Ready" : data.status, status: data.status };
+      const project: ProjectRecord = { id: data.id, name: data.name, description: data.description || "", url: data.application_url, environment: data.environment.charAt(0).toUpperCase() + data.environment.slice(1), domains: data.allowed_hosts || hostList, tests: "—", lastRun: "—", health: data.status === "active" ? "Configured" : data.status, status: data.status };
       setProjects(current => editing ? current.map(item => item.id === project.id ? project : item) : [project, ...current]);
       setSelectedProject(project.name); closeForm();
     } catch (err) { setError(err instanceof Error ? err.message : "Project could not be created."); }
