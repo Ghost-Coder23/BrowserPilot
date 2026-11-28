@@ -8,7 +8,7 @@ from .spec import validate_test_spec
 class TestVersionSerializer(serializers.ModelSerializer):
     class Meta:
         model = TestVersion
-        fields = ["id", "number", "spec", "published_at", "published_by"]
+        fields = ["id", "number", "title", "description", "spec", "published_at", "published_by"]
         read_only_fields = fields
 
 
