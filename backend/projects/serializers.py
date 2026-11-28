@@ -87,6 +87,8 @@ class ProjectSerializer(serializers.ModelSerializer):
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+        if "environment" in validated_data:
+            instance.environments.filter(is_default=True).update(environment_type=instance.environment)
         if domains is not None:
             normalized = list(dict.fromkeys(domains))
             instance.allowed_domains.exclude(hostname__in=normalized).delete()
