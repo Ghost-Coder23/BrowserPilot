@@ -4,6 +4,8 @@ The recorder captures semantic actions only. It never evaluates user-supplied Ja
 and it deliberately replaces typed values with review placeholders so credentials and
 personal data are not copied into test definitions.
 """
+from .security import TargetBlocked, validate_request_target
+
 CAPTURE_SCRIPT = r"""
 (() => {
   if (window.__browserpilotRecorderInstalled) return;
