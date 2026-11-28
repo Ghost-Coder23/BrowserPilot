@@ -6,24 +6,52 @@ from rest_framework import serializers
 from tests_app.spec import validate_test_spec
 
 
-SENSITIVE_TERMS = re.compile(
-    r"\\b(confirm|approve|validate|post|submit|pay|payment|delete|remove|cancel|send|purchase|place order|finali[sz]e)\\b",
-    re.IGNORECASE,
-)
+MEDIUM_RISK = re.compile(r"\\b(confirm|approve|validate|post|submit|finali[sz]e)\\b", re.IGNORECASE)
+HIGH_RISK = re.compile(r"\\b(pay|payment|refund|delete|remove|cancel|send|email|transfer|withdraw)\\b", re.IGNORECASE)
 
 
 def classify_sensitive_steps(steps):
     sensitive = []
     for index, step in enumerate(steps):
-        searchable = " ".join(str(value) for value in step.values())
-        if SENSITIVE_TERMS.search(searchable):
-            sensitive.append({
-                "step_id": step["id"],
-                "index": index,
-                "action": step["action"],
-                "reason": "This step may commit a business change or trigger an external action.",
-            })
+        locator = step.get("locator") or {}
+        searchable = " ".join(str(value) for value in (
+            step.get("action", ""), locator.get("name", ""), locator.get("value", ""),
+            step.get("expected", ""), step.get("value", ""), step.get("name", ""),
+        ))
+        if HIGH_RISK.search(searchable):
+            risk = "high"
+        elif MEDIUM_RISK.search(searchable):
+            risk = "medium"
+        else:
+            continue
+        sensitive.append({
+            "step_id": step["id"],
+            "index": index,
+            "action": step["action"],
+            "risk": risk,
+            "reason": (
+                "This action can move money, remove records, cancel work or contact external parties."
+                if risk == "high" else
+                "This action commits or submits a business record."
+            ),
+        })
     return sensitive
+
+
+def trusted_execution_check(instruction, sensitive_steps, environment):
+    """Conservative first-release trusted policy; no silent high-impact actions."""
+    instruction = instruction or ""
+    if environment == "production" and sensitive_steps:
+        return False, "Sensitive actions are not allowed unattended in production."
+    for item in sensitive_steps:
+        if item["risk"] == "high":
+            return False, "A high-impact action requires an explicit workspace authorization grant."
+        verb = item["action_label"] if "action_label" in item else None
+        if item["risk"] == "medium":
+            labels = re.compile(r"\\b(confirm|approve|validate|post|submit|finali[sz]e)\\b", re.IGNORECASE)
+            if not labels.search(instruction):
+                return False, "The instruction did not explicitly request this business-commit action."
+    return True, ""
 
 
 def validate_plan(plan, project):
@@ -48,9 +76,9 @@ def validate_plan(plan, project):
     for step in spec["steps"]:
         if step["action"] == "navigate":
             parsed = urlparse(step["url"])
-            if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+            if parsed.scheme not in {"http", "https"} or parsed.hostname not in allowed_hosts:
                 raise serializers.ValidationError(
-                    "The AI plan attempted to navigate outside the project's approved HTTPS domains."
+                    "The AI plan attempted to navigate outside the project's approved domains."
                 )
     return {
         "summary": summary.strip(),
