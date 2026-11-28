@@ -52,6 +52,22 @@ class ChromiumObserverIntegrationTests(unittest.TestCase):
         self.assertNotIn("private-test-password", str(result))
         page.close()
 
+    def test_does_not_autofill_password_reset_forms(self):
+        page = self.browser.new_page()
+        page.set_content("""
+            <h1>Reset password</h1>
+            <form><label for="email">Email</label><input id="email" type="email" />
+            <label for="password">New password</label><input id="password" type="password" />
+            <button type="submit">Save password</button></form>
+        """)
+        aliases = authenticate_page(page, {
+            "odoo_username": "qa@example.com",
+            "odoo_password": "private-test-password",
+        })
+        self.assertEqual(aliases, [])
+        self.assertEqual(page.locator("#password").input_value(), "")
+        page.close()
+
     def test_summarizes_visible_controls_without_reading_field_values(self):
         page = self.browser.new_page()
         page.set_content("""
