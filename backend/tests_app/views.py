@@ -48,8 +48,8 @@ class TestCaseDetailView(WorkspaceTestMixin, generics.RetrieveUpdateDestroyAPIVi
     lookup_url_kwarg = "test_id"
 
     def perform_destroy(self, instance):
-        if instance.status == TestCase.Status.PUBLISHED:
-            raise ValidationError("Published tests cannot be deleted. Archive them instead.")
+        if instance.versions.exists():
+            raise ValidationError("A test with published versions cannot be deleted. Archive it instead.")
         instance.delete()
 
 
