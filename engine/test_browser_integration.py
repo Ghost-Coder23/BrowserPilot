@@ -50,6 +50,21 @@ class ChromiumStepExecutorIntegrationTests(unittest.TestCase):
     def tearDown(self):
         self.context.close()
 
+    def test_chromium_video_recording_produces_webm_artifact(self):
+        video_context = self.browser.new_context(
+            record_video_dir=str(self.artifacts),
+            record_video_size={"width": 1280, "height": 800},
+        )
+        video_page = video_context.new_page()
+        video = video_page.video
+        video_page.set_content("<html><body><h1>BrowserPilot video evidence</h1><button>Run step</button></body></html>")
+        video_page.get_by_role("button", name="Run step").click()
+        video_context.close()
+        video_path = Path(video.path())
+        self.assertTrue(video_path.is_file())
+        self.assertGreater(video_path.stat().st_size, 0)
+        self.assertEqual(video_path.suffix, ".webm")
+
     def test_real_chromium_fill_click_assert_and_screenshot(self):
         _execute_step(
             self.page,
