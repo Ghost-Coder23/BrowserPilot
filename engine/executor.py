@@ -118,8 +118,13 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, headless=Tr
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=headless)
-            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            context = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                record_video_dir=str(artifacts_dir),
+                record_video_size={"width": 1440, "height": 900},
+            )
             page = context.new_page()
+            video = page.video
 
             def guard_request(route):
                 try:
@@ -158,6 +163,12 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, headless=Tr
                         pass
                     break
             context.close()
+            if video:
+                video_path = Path(video.path())
+                if video_path.is_file():
+                    final_video = artifacts_dir / "execution.webm"
+                    if video_path != final_video:
+                        video_path.replace(final_video)
             browser.close()
     except Exception as exc:
         status = "failed"
@@ -181,5 +192,5 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, headless=Tr
         "steps": steps,
         "security_warnings": list(dict.fromkeys(security_errors)),
         "duration_ms": round((time.monotonic() - started) * 1000),
-        "artifact_names": sorted(path.name for path in artifacts_dir.glob("*.png")),
+        "artifact_names": sorted(path.name for path in artifacts_dir.iterdir() if path.is_file() and path.suffix.lower() in {".png", ".webm"}),
     }
