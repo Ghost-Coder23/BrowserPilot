@@ -97,6 +97,41 @@ class AIPlanSchemaTests(TestCase):
 
     @patch("ai_planner.views.generate_plan")
     @patch("ai_planner.views.observe_page")
+    @patch("ai_planner.views.generate_plan")
+    @patch("ai_planner.views.observe_page")
+    def test_selected_production_environment_blocks_unattended_confirmation(self, observe_page, generate_plan):
+        production = ProjectEnvironment.objects.create(
+            project=self.project,
+            name="Live",
+            environment_type=Project.Environment.PRODUCTION,
+            base_url=self.project.application_url,
+        )
+        observe_page.return_value = {
+            "title": "Purchase Orders", "url": self.project.application_url,
+            "text": "Purchase Orders", "controls": [], "control_count": 0,
+        }
+        generate_plan.return_value = {
+            "summary": "Confirm a purchase order", "questions": [],
+            "steps": [{
+                "id": "confirm-order", "action": "click",
+                "locator": {"strategy": "role", "value": "button", "name": "Confirm Order"},
+            }],
+        }
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
+            {
+                "instruction": "Confirm the purchase order",
+                "mode": "task",
+                "environment_id": str(production.id),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["eligible_for_trusted_execution"])
+        self.assertIn("production", response.data["eligibility_reason"].lower())
+
     def test_plan_automatically_observes_project_when_context_missing(self, observe_page, generate_plan):
         observe_page.return_value = {
             "title": "Purchases", "url": "https://erp.example.com/web",
