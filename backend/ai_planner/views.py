@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from engine.observer import ObservationError, observe_page
 from executions.models import ExecutionRun
-from projects.models import Project, ProjectEnvironment
+from projects.models import Project, ProjectEnvironment, ProjectSecret
 from tests_app.models import TestCase, TestVersion
 from tests_app.spec import validate_test_spec
 from workspaces.models import Workspace
@@ -40,7 +40,7 @@ class AIProjectMixin:
             pk=project_id,
         )
 
-    def observe(self, project):
+    def observe(self, project, target_url=None):
         if project.status != Project.Status.ACTIVE:
             from rest_framework.exceptions import ValidationError
             raise ValidationError("Only active projects can be observed or planned.")
@@ -49,7 +49,7 @@ class AIProjectMixin:
             from urllib.parse import urlsplit
             allowed_hosts.add(urlsplit(project.application_url).hostname)
         try:
-            return observe_page(project.application_url, allowed_hosts)
+            return observe_page(target_url or project.application_url, allowed_hosts)
         except ObservationError as exc:
             raise BrowserUnavailable(
                 "BrowserPilot could not inspect this application. Check that Chromium is installed, "
@@ -75,12 +75,18 @@ class AIPlanView(AIProjectMixin, APIView):
         project = self.get_project(workspace_id, project_id, request)
         if project.status != Project.Status.ACTIVE:
             raise ValidationError("Only active projects can be planned.")
-        observation = self.observe(project)
+        environment = get_object_or_404(ProjectEnvironment, project=project, pk=serializer.validated_data["environment_id"]) if serializer.validated_data.get("environment_id") else project.environments.filter(is_default=True).first()
+        if environment is None:
+            raise ValidationError({"environment_id": "This project has no configured environment."})
+        observation = self.observe(project, environment.base_url)
+        secret_aliases = list(ProjectSecret.objects.filter(environment=environment).values_list("name", flat=True))
         page_context = (
             f"Page title: {observation['title']}\n"
             f"Current URL: {observation['url']}\n"
             f"Visible page text:\n{observation['text']}\n"
-            f"Visible controls (JSON): {observation['controls']}"
+            f"Visible controls (JSON): {observation['controls']}\\n"
+            f"Available credential aliases (names only; never values): {secret_aliases}. "
+            "Use {{secret:alias}} as the fill value for matching credential fields. Never request or infer secret values."
         )
         extra_context = serializer.validated_data.get("page_context", "").strip()
         if extra_context:
@@ -93,7 +99,7 @@ class AIPlanView(AIProjectMixin, APIView):
         )
         validated = validate_plan(generated, project)
         eligible, eligibility_reason = trusted_execution_check(
-            serializer.validated_data["instruction"], validated["sensitive_steps"], project.environment
+            serializer.validated_data["instruction"], validated["sensitive_steps"], ("production" if "prod" in environment.name.lower() else project.environment)
         )
         return Response({
             "mode": serializer.validated_data["mode"],
@@ -146,7 +152,7 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
             return Response({"detail": "There are no browser actions to execute."}, status=400)
 
         allowed, reason = trusted_execution_check(
-            instruction, validated["sensitive_steps"], project.environment
+            instruction, validated["sensitive_steps"], ("production" if "prod" in environment.name.lower() else project.environment)
         )
         if not allowed:
             return Response({
@@ -183,6 +189,7 @@ class AIExecuteTaskView(AIProjectMixin, APIView):
             test_case=test_case,
             test_version=version,
             requested_by=request.user,
+            environment=environment,
         )
         return Response({
             "queued": True,
