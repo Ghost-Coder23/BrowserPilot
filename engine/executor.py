@@ -134,90 +134,115 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                 record_video_dir=str(artifacts_dir),
                 record_video_size={"width": 1440, "height": 900},
             )
-            recording_started = time.monotonic()
-            context.add_init_script("""
-                (() => {
-                  const installPointer = () => {
-                    if (!document.documentElement || document.getElementById("__browserpilot_pointer")) return;
-                    const pointer = document.createElement("div");
-                    pointer.id = "__browserpilot_pointer";
-                    pointer.setAttribute("aria-hidden", "true");
-                    pointer.style.cssText = "position:fixed;left:0;top:0;width:18px;height:18px;border:2px solid #fff;border-radius:50%;background:rgba(99,102,241,.42);box-shadow:0 0 0 2px rgba(79,70,229,.8),0 2px 10px rgba(0,0,0,.45);pointer-events:none;z-index:2147483647;transform:translate(-50%,-50%);opacity:0;transition:opacity 90ms ease;will-change:left,top";
-                    const style = document.createElement("style");
-                    style.textContent = "#__browserpilot_pointer.bp-visible{opacity:1!important}#__browserpilot_pointer.bp-down{background:rgba(251,191,36,.8);transform:translate(-50%,-50%) scale(.78)}#__browserpilot_pointer:after{content:'';position:absolute;inset:-8px;border:2px solid rgba(251,191,36,.95);border-radius:50%;opacity:0}#__browserpilot_pointer.bp-click:after{animation:bp-click-ring 520ms ease-out}@keyframes bp-click-ring{0%{transform:scale(.35);opacity:.95}100%{transform:scale(1.45);opacity:0}}";
-                    (document.head || document.documentElement).appendChild(style);
-                    document.documentElement.appendChild(pointer);
-                    document.addEventListener("pointermove", event => {
-                      pointer.style.left = event.clientX + "px";
-                      pointer.style.top = event.clientY + "px";
-                      pointer.classList.add("bp-visible");
-                    }, true);
-                    document.addEventListener("pointerdown", event => {
-                      pointer.style.left = event.clientX + "px";
-                      pointer.style.top = event.clientY + "px";
-                      pointer.classList.add("bp-visible", "bp-down", "bp-click");
-                      setTimeout(() => pointer.classList.remove("bp-click"), 560);
-                    }, true);
-                    document.addEventListener("pointerup", () => pointer.classList.remove("bp-down"), true);
-                    document.addEventListener("pointerleave", () => pointer.classList.remove("bp-visible"), true);
-                  };
-                  if (document.documentElement) installPointer();
-                  else document.addEventListener("DOMContentLoaded", installPointer, { once: true });
-                })();
-            """)
-            page = context.new_page()
-            video = page.video
+            try:
+                recording_started = time.monotonic()
+                context.add_init_script("""
+                    (() => {
+                      const installPointer = () => {
+                        if (!document.documentElement || document.getElementById("__browserpilot_pointer")) return;
+                        const pointer = document.createElement("div");
+                        pointer.id = "__browserpilot_pointer";
+                        pointer.setAttribute("aria-hidden", "true");
+                        pointer.style.cssText = "position:fixed;left:0;top:0;width:18px;height:18px;border:2px solid #fff;border-radius:50%;background:rgba(99,102,241,.42);box-shadow:0 0 0 2px rgba(79,70,229,.8),0 2px 10px rgba(0,0,0,.45);pointer-events:none;z-index:2147483647;transform:translate(-50%,-50%);opacity:0;transition:opacity 90ms ease;will-change:left,top";
+                        const style = document.createElement("style");
+                        style.textContent = "#__browserpilot_pointer.bp-visible{opacity:1!important}#__browserpilot_pointer.bp-down{background:rgba(251,191,36,.8);transform:translate(-50%,-50%) scale(.78)}#__browserpilot_pointer:after{content:'';position:absolute;inset:-8px;border:2px solid rgba(251,191,36,.95);border-radius:50%;opacity:0}#__browserpilot_pointer.bp-click:after{animation:bp-click-ring 520ms ease-out}@keyframes bp-click-ring{0%{transform:scale(.35);opacity:.95}100%{transform:scale(1.45);opacity:0}}";
+                        (document.head || document.documentElement).appendChild(style);
+                        document.documentElement.appendChild(pointer);
+                        document.addEventListener("pointermove", event => {
+                          pointer.style.left = event.clientX + "px";
+                          pointer.style.top = event.clientY + "px";
+                          pointer.classList.add("bp-visible");
+                        }, true);
+                        document.addEventListener("pointerdown", event => {
+                          pointer.style.left = event.clientX + "px";
+                          pointer.style.top = event.clientY + "px";
+                          pointer.classList.add("bp-visible", "bp-down", "bp-click");
+                          setTimeout(() => pointer.classList.remove("bp-click"), 560);
+                        }, true);
+                        document.addEventListener("pointerup", () => pointer.classList.remove("bp-down"), true);
+                        document.addEventListener("pointerleave", () => pointer.classList.remove("bp-visible"), true);
+                      };
+                      if (document.documentElement) installPointer();
+                      else document.addEventListener("DOMContentLoaded", installPointer, { once: true });
+                    })();
+                """)
+                page = context.new_page()
+                video = page.video
 
-            def guard_request(route):
-                try:
-                    validate_request_target(route.request.url, allowed_hosts)
-                    route.continue_()
-                except TargetBlocked as exc:
-                    security_errors.append(str(exc))
-                    route.abort("blockedbyclient")
-
-            page.route("**/*", guard_request)
-            if start_url:
-                validate_request_target(start_url, allowed_hosts)
-                page.goto(start_url, wait_until="domcontentloaded", timeout=30000)
-
-            for index, step in enumerate(spec["steps"], start=1):
-                step_started = time.monotonic()
-                entry = {
-                    "step_id": step["id"],
-                    "action": step["action"],
-                    "status": "passed",
-                    "video_start_ms": max(0, round((step_started - recording_started) * 1000)),
-                }
-                try:
-                    details = _execute_step(page, step, artifacts_dir, allowed_hosts, secrets=secrets)
-                    entry.update(details)
-                    if security_errors:
-                        raise StepExecutionError(security_errors[-1])
-                except (Exception,) as exc:
-                    entry["status"] = "failed"
-                    is_secret_fill = (
-                        step.get("action") == "fill"
-                        and isinstance(step.get("value"), str)
-                        and step["value"].startswith("{{secret:")
-                    )
-                    entry["error"] = (
-                        "Credential field fill failed; secret value redacted."
-                        if is_secret_fill else str(exc)[:1000]
-                    )
-                    status = "failed"
-                entry["duration_ms"] = round((time.monotonic() - step_started) * 1000)
-                entry["video_end_ms"] = max(0, round((time.monotonic() - recording_started) * 1000))
-                entry["url"] = page.url if page.url else ""
-                steps.append(entry)
-                if entry["status"] == "failed":
+                def guard_request(route):
                     try:
-                        filename = f"failure-step-{index}.png"
-                        page.screenshot(path=str(artifacts_dir / filename), full_page=True, timeout=5000)
-                        entry["failure_screenshot"] = filename
+                        validate_request_target(route.request.url, allowed_hosts)
+                        route.continue_()
+                    except TargetBlocked as exc:
+                        security_errors.append(str(exc))
+                        route.abort("blockedbyclient")
+
+                page.route("**/*", guard_request)
+                if start_url:
+                    validate_request_target(start_url, allowed_hosts)
+                    page.goto(start_url, wait_until="domcontentloaded", timeout=30000)
+
+                for index, step in enumerate(spec["steps"], start=1):
+                    step_started = time.monotonic()
+                    entry = {
+                        "step_id": step["id"],
+                        "action": step["action"],
+                        "status": "passed",
+                        "video_start_ms": max(0, round((step_started - recording_started) * 1000)),
+                    }
+                    try:
+                        details = _execute_step(page, step, artifacts_dir, allowed_hosts, secrets=secrets)
+                        entry.update(details)
+                        if security_errors:
+                            raise StepExecutionError(security_errors[-1])
+                    except (Exception,) as exc:
+                        entry["status"] = "failed"
+                        is_secret_fill = (
+                            step.get("action") == "fill"
+                            and isinstance(step.get("value"), str)
+                            and step["value"].startswith("{{secret:")
+                        )
+                        entry["error"] = (
+                            "Credential field fill failed; secret value redacted."
+                            if is_secret_fill else str(exc)[:1000]
+                        )
+                        status = "failed"
+                    entry["duration_ms"] = round((time.monotonic() - step_started) * 1000)
+                    entry["video_end_ms"] = max(0, round((time.monotonic() - recording_started) * 1000))
+                    entry["url"] = page.url if page.url else ""
+                    steps.append(entry)
+                    if entry["status"] == "failed":
+                        try:
+                            filename = f"failure-step-{index}.png"
+                            page.screenshot(path=str(artifacts_dir / filename), full_page=True, timeout=5000)
+                            entry["failure_screenshot"] = filename
+                        except Exception:
+                            pass
+                        break
+            finally:
+                # Close/finalize while the Playwright driver is still alive.
+                if context:
+                    try:
+                        context.close()
                     except Exception:
                         pass
-                    break
+                if video:
+                    try:
+                        video_path = Path(video.path())
+                        if video_path.is_file():
+                            final_video = artifacts_dir / "execution.webm"
+                            if video_path != final_video:
+                                video_path.replace(final_video)
+                    except Exception:
+                        pass
+                if browser:
+                    try:
+                        browser.close()
+                    except Exception:
+                        pass
+                context = None
+                video = None
+                browser = None
     except Exception as exc:
         status = "failed"
         if not steps or steps[-1]["status"] == "passed":
