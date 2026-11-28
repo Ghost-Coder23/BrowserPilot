@@ -39,6 +39,8 @@ validation. This first release applies additional restrictions:
 - Payment, refund, delete, remove, cancel, send, email, transfer and withdrawal
   actions are blocked until explicit workspace authorization grants exist.
 - Sensitive actions are not allowed unattended in production.
+- Click/check/press steps using opaque CSS selectors are blocked under trusted execution; use semantic locators so BrowserPilot can assess the control intent.
+- The same action policy is re-applied when a reusable Test Library version is queued, not only for one-time AI tasks.
 - Project host allowlists, active project status, workspace membership, role
   permissions, supported action schema and locator uniqueness are enforced.
 
