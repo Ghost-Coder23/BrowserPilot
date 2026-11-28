@@ -17,10 +17,21 @@ def classify_sensitive_steps(steps):
         # Only classify the intent of an activating control. Field labels and
         # user-entered values (for example, an Odoo "Email" login field) are not
         # business actions and must not trigger the high-impact policy.
+        action = step.get("action")
+        if action in {"click", "check", "uncheck", "press"} and locator.get("strategy") == "css":
+            sensitive.append({
+                "step_id": step["id"],
+                "index": index,
+                "action": action,
+                "risk": "unknown",
+                "trigger": None,
+                "reason": "An opaque CSS selector does not reveal whether this control commits a business action.",
+            })
+            continue
         control_text = ""
-        if step.get("action") in {"click", "check", "uncheck"}:
+        if action in {"click", "check", "uncheck", "press"}:
             control_text = " ".join(str(locator.get(key, "")) for key in ("name", "value"))
-        searchable = " ".join((str(step.get("action", "")), control_text))
+        searchable = " ".join((str(action or ""), control_text))
         high_match = HIGH_RISK.search(searchable)
         medium_match = MEDIUM_RISK.search(searchable)
         if high_match:
@@ -52,6 +63,8 @@ def trusted_execution_check(instruction, sensitive_steps, environment):
     if environment == "production" and sensitive_steps:
         return False, "Sensitive actions are not allowed unattended in production."
     for item in sensitive_steps:
+        if item["risk"] == "unknown":
+            return False, "A click/submit action uses an opaque CSS selector. Use a semantic locator so BrowserPilot can assess its intent."
         if item["risk"] == "high":
             return False, "A high-impact action requires an explicit workspace authorization grant."
         if item["risk"] == "medium":
