@@ -34,6 +34,15 @@ class ProjectSerializer(serializers.ModelSerializer):
     def get_allowed_hosts(self, obj):
         return list(obj.allowed_domains.values_list("hostname", flat=True))
 
+    def validate_name(self, value):
+        workspace_id = self.context["view"].kwargs["workspace_id"]
+        existing = Project.objects.filter(workspace_id=workspace_id, name=value)
+        if self.instance:
+            existing = existing.exclude(pk=self.instance.pk)
+        if existing.exists():
+            raise serializers.ValidationError("A project with this name already exists in this workspace.")
+        return value
+
     def validate_application_url(self, value):
         validate_target_url(value)
         return value
