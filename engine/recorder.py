@@ -65,7 +65,7 @@ CAPTURE_SCRIPT = r"""
     lastScroll = now;
     push({ action: 'scroll', direction: 'down', amount: 600, x: 0, y: 0 });
   }, { passive: true });
-  push({ action: 'navigate', url: location.href });
+  if (location.protocol === 'http:' || location.protocol === 'https:') push({ action: 'navigate', url: location.href });
 })();
 """
 
@@ -78,6 +78,7 @@ class BrowserRecorder:
         self.allowed_hosts = {host.lower().rstrip(".") for host in allowed_hosts}
         self.max_events = min(max(int(max_events), 1), 250)
         self._seen = 0
+        self._emitted = 0
         page.add_init_script(CAPTURE_SCRIPT)
         page.evaluate(CAPTURE_SCRIPT)
 
@@ -87,10 +88,12 @@ class BrowserRecorder:
         self._seen = len(events)
         steps = []
         for event in new_events:
-            if len(steps) >= self.max_events:
+            if self._emitted >= self.max_events:
                 break
             step = self._to_step(event)
             if step:
+                self._emitted += 1
+                step['id'] = f'recorded-{self._emitted:03d}'
                 steps.append(step)
         return steps
 
