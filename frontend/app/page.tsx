@@ -41,6 +41,209 @@ const runs = [
 type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string; status: string };
 type ProjectEnvironmentRecord = { id: string; name: string; base_url: string; is_default: boolean };
 
+
+type AuthoringProject = { id: string; name: string };
+type AuthoringTest = {
+  id: string; title: string; description: string; status: string;
+  draft_spec: { schema_version: number; steps: Array<Record<string, unknown>> };
+  current_version_number: number | null;
+  updated_at: string;
+};
+
+function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
+  const [projects, setProjects] = useState<AuthoringProject[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [tests, setTests] = useState<AuthoringTest[]>([]);
+  const [selected, setSelected] = useState<AuthoringTest | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [specText, setSpecText] = useState('{"schema_version":1,"steps":[]}');
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadProjects = async () => {
+    const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Could not load projects.");
+    const items = Array.isArray(data) ? data : (data.results || []);
+    setProjects(items.map((item: any) => ({ id: item.id, name: item.name })));
+    if (items.length && !projectId) setProjectId(items[0].id);
+  };
+
+  const loadTests = async (id: string) => {
+    if (!id) { setTests([]); return; }
+    const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${id}/tests/`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Could not load test cases.");
+    const items = Array.isArray(data) ? data : (data.results || []);
+    setTests(items);
+    if (selected) {
+      const refreshed = items.find((item: AuthoringTest) => item.id === selected.id);
+      if (refreshed) { setSelected(refreshed); setSpecText(JSON.stringify(refreshed.draft_spec, null, 2)); }
+      else setSelected(null);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError(""); setSelected(null);
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load projects.");
+        const items = Array.isArray(data) ? data : (data.results || []);
+        if (cancelled) return;
+        const mapped = items.map((item: any) => ({ id: item.id, name: item.name }));
+        setProjects(mapped);
+        setProjectId(current => current && mapped.some((p: AuthoringProject) => p.id === current) ? current : (mapped[0]?.id || ""));
+      })
+      .catch(err => { if (!cancelled) setError(err.message || "Could not load projects."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [workspaceId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!projectId) { setTests([]); return; }
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load test cases.");
+        if (!cancelled) setTests(Array.isArray(data) ? data : (data.results || []));
+      })
+      .catch(err => { if (!cancelled) setError(err.message || "Could not load test cases."); });
+    return () => { cancelled = true; };
+  }, [workspaceId, projectId]);
+
+  const selectTest = (test: AuthoringTest) => {
+    setSelected(test); setCreating(false); setTitle(test.title);
+    setDescription(test.description || ""); setSpecText(JSON.stringify(test.draft_spec, null, 2));
+    setError(""); setNotice("");
+  };
+
+  const createTest = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(""); setNotice("");
+    let spec: unknown;
+    try { spec = JSON.parse(specText); } catch { setError("The test definition is not valid JSON."); return; }
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, draft_spec: spec }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data === "object" ? JSON.stringify(data) : "Could not create test.");
+      setSelected(data); setCreating(false); setTitle(data.title); setDescription(data.description || "");
+      setSpecText(JSON.stringify(data.draft_spec, null, 2)); setNotice("Draft created.");
+      await loadTests(projectId);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not create test."); }
+    finally { setSaving(false); }
+  };
+
+  const saveDraft = async () => {
+    if (!selected) return;
+    setError(""); setNotice("");
+    let spec: unknown;
+    try { spec = JSON.parse(specText); } catch { setError("The test definition is not valid JSON."); return; }
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/${selected.id}/`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, draft_spec: spec }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data));
+      setSelected(data); setSpecText(JSON.stringify(data.draft_spec, null, 2));
+      setNotice("Draft saved. Published versions remain unchanged.");
+      await loadTests(projectId);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not save draft."); }
+    finally { setSaving(false); }
+  };
+
+  const publish = async () => {
+    if (!selected) return;
+    setError(""); setNotice(""); setSaving(true);
+    try {
+      const saved = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/${selected.id}/`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, draft_spec: JSON.parse(specText) }),
+      });
+      const savedData = await saved.json();
+      if (!saved.ok) throw new Error(JSON.stringify(savedData));
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/${selected.id}/publish/`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data));
+      setNotice(`Published immutable version v${data.number}.`);
+      await loadTests(projectId);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not publish this test."); }
+    finally { setSaving(false); }
+  };
+
+  const addNavigateStep = () => {
+    try {
+      const parsed = JSON.parse(specText);
+      parsed.steps = [...(parsed.steps || []), { id: `step-${Date.now()}`, action: "navigate", url: "https://your-approved-app.example.com" }];
+      setSpecText(JSON.stringify(parsed, null, 2));
+    } catch { setError("Fix the JSON before adding a step."); }
+  };
+  const addClickStep = () => {
+    try {
+      const parsed = JSON.parse(specText);
+      parsed.steps = [...(parsed.steps || []), { id: `step-${Date.now()}`, action: "click", locator: { strategy: "role", value: "button", name: "Continue" } }];
+      setSpecText(JSON.stringify(parsed, null, 2));
+    } catch { setError("Fix the JSON before adding a step."); }
+  };
+
+  return <div className="space-y-6">
+    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><FlaskConical size={13}/> Test authoring</div>
+        <h1 className="text-3xl font-semibold tracking-tight text-gradient">Test library</h1>
+        <p className="mt-2 max-w-2xl text-sm text-slate-500">Create structured browser workflows, maintain drafts, and publish immutable versions ready for execution.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={projectId} onChange={e => { setProjectId(e.target.value); setSelected(null); setCreating(false); }} className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-xs text-slate-200 outline-none">
+          {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+        </select>
+        <button disabled={!projectId} onClick={() => { setSelected(null); setCreating(true); setTitle(""); setDescription(""); setSpecText('{"schema_version":1,"steps":[]}'); setError(""); setNotice(""); }} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40"><Plus size={14}/> New test</button>
+      </div>
+    </div>
+
+    <div className="grid gap-4 sm:grid-cols-3">
+      {[["Total tests", String(tests.length)],["Published", String(tests.filter(test => test.status === "published").length)],["Drafts", String(tests.filter(test => test.status === "draft" || test.status === "published").length)]].map(([label,value]) =>
+        <div key={label} className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className="mt-2 text-2xl font-semibold">{value}</div></div>)}
+    </div>
+
+    {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-xs text-rose-300">{error}</div>}
+    {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs text-emerald-300">{notice}</div>}
+    {loading ? <div className="panel rounded-2xl p-10 text-center text-sm text-slate-500">Loading your projects…</div> : projects.length === 0 ? <div className="panel rounded-2xl p-10 text-center"><FolderKanban className="mx-auto mb-3 text-slate-600" size={24}/><div className="text-sm font-semibold">Create a project first</div><p className="mt-2 text-xs text-slate-500">Test cases are organised under a project and its approved application environment.</p></div> : <div className="grid gap-5 xl:grid-cols-[0.85fr_1.15fr]">
+      <div className="panel overflow-hidden rounded-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4"><div><div className="text-sm font-semibold">Test cases</div><div className="mt-1 text-[10px] text-slate-500">{tests.length} in this project</div></div><Search size={15} className="text-slate-600"/></div>
+        {tests.length === 0 ? <div className="px-5 py-12 text-center text-xs text-slate-500">No test cases yet. Create your first workflow.</div> :
+          <div className="max-h-[620px] overflow-y-auto">{tests.map(test => <button key={test.id} onClick={() => selectTest(test)} className={`block w-full border-b border-white/[0.05] px-5 py-4 text-left transition hover:bg-white/[0.035] ${selected?.id === test.id ? "bg-indigo-400/[0.08]" : ""}`}>
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-200">{test.title}</div><div className="mt-1 line-clamp-2 text-[10px] text-slate-500">{test.description || "No description"}</div></div><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] ${test.status === "published" ? "bg-emerald-400/10 text-emerald-300" : "bg-amber-400/10 text-amber-300"}`}>{test.status}</span></div>
+            <div className="mt-3 flex items-center gap-3 text-[9px] text-slate-600"><span>{test.draft_spec?.steps?.length || 0} steps</span><span>·</span><span>{test.current_version_number ? `v${test.current_version_number} published` : "Not published"}</span></div>
+          </button>)}</div>}
+      </div>
+
+      <div className="panel rounded-2xl p-5 md:p-6">
+        {!creating && !selected ? <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-400/10 text-indigo-300"><Workflow size={21}/></div><div className="text-sm font-semibold">Your test workspace</div><p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-500">Select a test case to edit its draft or create a new one. Publishing locks a numbered version for repeatable execution.</p></div> :
+          <form onSubmit={creating ? createTest : (e => { e.preventDefault(); void saveDraft(); })} className="space-y-4">
+            <div className="flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">{creating ? "Create test case" : "Test definition"}</div><div className="mt-1 text-[10px] text-slate-500">{creating ? "Start with a clear workflow name and structured steps." : `Editing draft · ${selected?.current_version_number ? `published v${selected.current_version_number} is preserved` : "not yet published"}`}</div></div><span className="rounded-md border border-white/10 px-2 py-1 text-[9px] text-slate-500">SCHEMA v1</span></div>
+            <label className="block"><span className="mb-2 block text-[10px] font-medium text-slate-400">Test name</span><input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Create and confirm a sales order" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/></label>
+            <label className="block"><span className="mb-2 block text-[10px] font-medium text-slate-400">Description</span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={2} placeholder="What business outcome should this test verify?" className="w-full resize-y rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/></label>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] font-medium text-slate-400">Structured steps · JSON</span><div className="flex gap-2"><button type="button" onClick={addNavigateStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Navigate</button><button type="button" onClick={addClickStep} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-slate-400 hover:bg-white/[0.05]">+ Click</button></div></div>
+            <textarea spellCheck={false} value={specText} onChange={e=>setSpecText(e.target.value)} rows={15} className="w-full resize-y rounded-xl border border-white/10 bg-[#070c14] p-4 font-mono text-[11px] leading-relaxed text-indigo-100 outline-none focus:border-indigo-400/40" />
+            <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-[10px] leading-relaxed text-slate-500">Supported actions include navigate, click, fill, select, check, uncheck, hover, press, scroll, wait, assertions and screenshot. Arbitrary JavaScript is not accepted. Browser execution is not connected yet.</div>
+            <div className="flex flex-wrap justify-between gap-2 pt-1"><button type="button" onClick={()=>{setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-400">Close</button><div className="flex flex-wrap gap-2">{!creating && <button type="button" disabled={saving} onClick={()=>void publish()} className="rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 disabled:opacity-50">Publish version</button>}<button disabled={saving} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving ? "Saving…" : creating ? "Create draft" : "Save draft"}</button></div></div>
+          </form>}
+      </div>
+    </div>}
+  </div>;
+}
+
 function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: "Developer" | "Business"; workspaceId: string }) {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
@@ -362,7 +565,7 @@ function Dashboard() {
             </div>
 
             <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
+</>) : {active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}}
 
           </div>
         </section>
