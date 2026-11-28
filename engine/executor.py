@@ -13,7 +13,7 @@ class StepExecutionError(RuntimeError):
     pass
 
 
-def _locator(page, definition):
+def _locator(page, definition, allow_zero=False):
     strategy = definition["strategy"]
     value = definition["value"]
     if strategy == "role":
@@ -31,7 +31,7 @@ def _locator(page, definition):
     else:
         raise StepExecutionError(f"Unsupported locator strategy: {strategy}")
     count = locator.count()
-    if count != 1:
+    if count > 1 or (count == 0 and not allow_zero):
         raise StepExecutionError(
             f"Locator matched {count} elements; exactly one match is required. "
             "Use a more specific accessible locator."
@@ -78,17 +78,16 @@ def _execute_step(page, step, artifacts_dir, allowed_hosts):
     elif action == "wait":
         condition = step["condition"]
         if condition in {"visible", "hidden"}:
-            target = _locator(page, step["locator"])
+            target = _locator(page, step["locator"], allow_zero=(condition == "hidden"))
             target.wait_for(state=condition, timeout=timeout)
         elif condition == "url":
             page.wait_for_url(step.get("expected", "**/*"), timeout=timeout)
         elif condition == "load_state":
             page.wait_for_load_state(step.get("state", "load"), timeout=timeout)
         elif condition == "timeout":
-            page.wait_for_timeout(min(timeout, 10000))
+            page.wait_for_timeout(timeout)
     elif action == "assert_visible":
-        if not locator.is_visible():
-            raise StepExecutionError("Expected element to be visible.")
+        locator.wait_for(state="visible", timeout=timeout)
     elif action == "assert_text":
         actual = locator.inner_text(timeout=timeout)
         expected = step["expected"]
