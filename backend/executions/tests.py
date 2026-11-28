@@ -1,0 +1,56 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from projects.models import Project, AllowedDomain
+from workspaces.models import Workspace, WorkspaceMembership
+from tests_app.models import TestCase as BrowserTestCase, TestVersion
+from .models import ExecutionRun
+
+User = get_user_model()
+SPEC = {"schema_version": 1, "steps": [{"id": "one", "action": "navigate", "url": "https://erp.example.com"}]}
+
+
+class ExecutionApiTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="runner", password="Strong-test-pass-123")
+        self.workspace = Workspace.objects.create(name="Execution QA", slug="execution-qa", created_by=self.owner)
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=self.owner, role="owner")
+        self.project = Project.objects.create(
+            workspace=self.workspace, name="ERP", application_url="https://erp.example.com", created_by=self.owner
+        )
+        AllowedDomain.objects.create(project=self.project, hostname="erp.example.com")
+        self.test_case = BrowserTestCase.objects.create(
+            workspace=self.workspace, project=self.project, title="Smoke test",
+            created_by=self.owner, draft_spec=SPEC, status="published",
+        )
+        self.version = TestVersion.objects.create(
+            test_case=self.test_case, number=1, title="Smoke test", description="",
+            spec=SPEC, published_by=self.owner,
+        )
+        self.test_case.current_version = self.version
+        self.test_case.save(update_fields=["current_version"])
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.url = f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/runs/"
+
+    def test_create_run_pins_published_version(self):
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 201)
+        run = ExecutionRun.objects.get(pk=response.data["id"])
+        self.assertEqual(run.test_version_id, self.version.id)
+        self.assertEqual(run.status, ExecutionRun.Status.QUEUED)
+
+    def test_run_requires_a_published_version(self):
+        response = self.client.post(self.url, {}, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_run_cannot_use_version_from_another_project(self):
+        other_project = Project.objects.create(
+            workspace=self.workspace, name="Other", application_url="https://other.example.com", created_by=self.owner
+        )
+        response = self.client.post(self.url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(response.status_code, 201)
+        wrong_url = f"/api/v1/workspaces/{self.workspace.id}/projects/{other_project.id}/runs/"
+        wrong = self.client.post(wrong_url, {"test_version": str(self.version.id)}, format="json")
+        self.assertEqual(wrong.status_code, 404)
