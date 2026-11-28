@@ -99,6 +99,52 @@ class AIPlanSchemaTests(TestCase):
     @patch("ai_planner.views.observe_page")
     @patch("ai_planner.views.generate_plan")
     @patch("ai_planner.views.observe_page")
+    @patch("ai_planner.views.AIProjectMixin.environment_credentials")
+    @patch("ai_planner.views.generate_plan")
+    @patch("ai_planner.views.observe_page")
+    def test_authenticated_plan_context_contains_aliases_but_never_secret_values(self, observe_page, generate_plan, environment_credentials):
+        environment_credentials.return_value = {
+            "odoo_username": "qa-user@example.com",
+            "odoo_password": "private-test-password",
+        }
+        observe_page.return_value = {
+            "title": "Purchases",
+            "url": self.project.application_url + "/web",
+            "text": "Purchase Orders",
+            "controls": [{"role": "link", "name": "Purchase Orders"}],
+            "control_count": 1,
+            "authentication_attempted": True,
+            "login_page": {
+                "title": "Login",
+                "url": self.project.application_url + "/web/login",
+                "text": "Log in",
+                "controls": [{"role": "textbox", "name": "Email"}, {"role": "textbox", "name": "Password"}],
+            },
+            "credential_aliases_used": ["odoo_username", "odoo_password"],
+        }
+        generate_plan.return_value = {
+            "summary": "Open Purchase Orders",
+            "questions": [],
+            "steps": [{
+                "id": "open-po", "action": "click",
+                "locator": {"strategy": "role", "value": "link", "name": "Purchase Orders"},
+            }],
+        }
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/plan/",
+            {"instruction": "Open Purchase Orders", "mode": "task", "environment_id": str(self.environment.id)},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        context = generate_plan.call_args.kwargs["page_context"]
+        self.assertIn("odoo_username", context)
+        self.assertIn("Login", context)
+        self.assertIn("Purchase Orders", context)
+        self.assertNotIn("qa-user@example.com", context)
+        self.assertNotIn("private-test-password", context)
+
     def test_selected_production_environment_blocks_unattended_confirmation(self, observe_page, generate_plan):
         production = ProjectEnvironment.objects.create(
             project=self.project,
