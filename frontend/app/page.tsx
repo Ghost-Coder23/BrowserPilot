@@ -14,6 +14,7 @@ const nav = [
     { name: "Overview", icon: LayoutDashboard },
     { name: "Projects", icon: FolderKanban },
     { name: "Test library", icon: FlaskConical },
+    { name: "AI assistant", icon: Bot },
     { name: "Test suites", icon: Boxes },
   ]},
   { label: "Operations", items: [
@@ -308,6 +309,121 @@ function TestLibraryScreen({ workspaceId }: { workspaceId: string }) {
           {latestRun.result?.artifact_names?.length ? <div className="mt-4"><div className="mb-2 text-[9px] font-semibold uppercase tracking-wider text-slate-500">Evidence</div><div className="flex flex-wrap gap-2">{latestRun.result.artifact_names.map(name=><a key={name} target="_blank" rel="noreferrer" href={`/api/backend/workspaces/${workspaceId}/projects/${projectId}/runs/${latestRun.id}/artifacts/${encodeURIComponent(name)}/`} className="rounded-md border border-white/10 px-2.5 py-1.5 text-[9px] text-indigo-300 hover:bg-white/[0.04]">{name}</a>)}</div></div> : null}
         </div>}
       </div>
+    </div>}
+  </div>;
+}
+
+type AIPlan = {
+  mode: "task" | "test";
+  approval_policy: string;
+  execution_policy: string;
+  ready_for_review: boolean;
+  questions: string[];
+  summary: string;
+  spec: { schema_version: number; steps: Array<Record<string, any>> };
+  sensitive_steps: Array<{step_id:string;index:number;action:string;reason:string}>;
+  automatic_execution_allowed: boolean;
+  message: string;
+};
+
+function AIPlannerScreen({ workspaceId }: { workspaceId: string }) {
+  const [projects, setProjects] = useState<Array<{id:string;name:string}>>([]);
+  const [projectId, setProjectId] = useState("");
+  const [instruction, setInstruction] = useState("");
+  const [mode, setMode] = useState<"task"|"test">("task");
+  const [pageContext, setPageContext] = useState("");
+  const [plan, setPlan] = useState<AIPlan|null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/`)
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Could not load projects.");
+        const items = Array.isArray(data) ? data : (data.results || []);
+        if (!cancelled) {
+          const mapped = items.map((item:any)=>({id:item.id,name:item.name}));
+          setProjects(mapped);
+          setProjectId(current => current && mapped.some((item:any)=>item.id===current) ? current : (mapped[0]?.id || ""));
+        }
+      }).catch(err=>{if(!cancelled)setError(err.message || "Could not load projects.");});
+    return ()=>{cancelled=true;};
+  }, [workspaceId]);
+  const generate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(""); setNotice(""); setPlan(null); setLoading(true);
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/ai/plan/`, {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({instruction,mode,page_context:pageContext}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data === "object" ? (data.detail || JSON.stringify(data)) : "AI planning failed.");
+      setPlan(data);
+    } catch(err) { setError(err instanceof Error ? err.message : "AI planning failed."); }
+    finally { setLoading(false); }
+  };
+  const saveAsDraft = async () => {
+    if (!plan || !projectId) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/`, {
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({title:plan.summary.slice(0,180),description:instruction,draft_spec:plan.spec}),
+      });
+      const data=await response.json();
+      if(!response.ok) throw new Error(JSON.stringify(data));
+      setNotice(`Saved "${data.title}" to the Test library as a draft. Review and publish it before running.`);
+    } catch(err) {setError(err instanceof Error?err.message:"Could not save the test draft.");}
+    finally {setSaving(false);}
+  };
+  return <div className="mx-auto max-w-5xl space-y-6">
+    <div><div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><Sparkles size={13}/> Natural language automation</div>
+      <h1 className="text-3xl font-semibold tracking-tight text-gradient">AI assistant</h1>
+      <p className="mt-2 max-w-2xl text-sm text-slate-500">Describe the browser workflow. BrowserPilot turns it into a validated action plan for a one-time task or a reusable test.</p></div>
+    <form onSubmit={generate} className="panel relative overflow-hidden rounded-2xl p-5 md:p-7">
+      <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-indigo-500/[0.09] blur-3xl"/>
+      <div className="relative space-y-5">
+        <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+          <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Project / application</span>
+            <select required value={projectId} onChange={e=>{setProjectId(e.target.value);setPlan(null);}} className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50">
+              {projects.length===0 && <option value="">No projects available</option>}
+              {projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}
+            </select>
+          </label>
+          <div><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Execution mode</span>
+            <div className="flex rounded-lg border border-white/10 bg-[#090f19] p-1">
+              <button type="button" onClick={()=>{setMode("task");setPlan(null);}} className={`rounded-md px-4 py-2.5 text-xs ${mode==="task"?"bg-indigo-400/15 text-indigo-200":"text-slate-500"}`}>One-time task</button>
+              <button type="button" onClick={()=>{setMode("test");setPlan(null);}} className={`rounded-md px-4 py-2.5 text-xs ${mode==="test"?"bg-indigo-400/15 text-indigo-200":"text-slate-500"}`}>Reusable test</button>
+            </div>
+          </div>
+        </div>
+        <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">What should BrowserPilot do?</span>
+          <textarea required minLength={8} maxLength={6000} rows={5} value={instruction} onChange={e=>setInstruction(e.target.value)} placeholder="Example: Open Purchases, create a purchase order for the supplier and products I specify, confirm it, then print the order…" className="w-full resize-y rounded-xl border border-white/10 bg-[#080e18] p-4 text-sm leading-relaxed text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/>
+        </label>
+        <details className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
+          <summary className="cursor-pointer text-[10px] font-semibold text-slate-400">Advanced · page context (optional)</summary>
+          <p className="my-2 text-[10px] leading-relaxed text-slate-600">Paste sanitized visible UI or accessibility information to help the planner select real controls. Never include passwords, cookies, tokens or payment details.</p>
+          <textarea rows={4} maxLength={20000} value={pageContext} onChange={e=>setPageContext(e.target.value)} placeholder="Visible page headings, button names, form labels…" className="w-full rounded-lg border border-white/10 bg-[#080e18] p-3 text-xs text-slate-200 outline-none"/>
+        </details>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[10px] text-slate-500"><ShieldCheck size={13} className="text-emerald-300"/> Trusted policy · sensitive actions gated</div>
+          <button disabled={loading || !projectId || !instruction.trim()} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-5 py-3 text-xs font-semibold text-white shadow-glow disabled:opacity-50"><Sparkles size={14}/>{loading?"Planning workflow…":"Generate action plan"}</button>
+        </div>
+      </div>
+    </form>
+    {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] p-4 text-xs text-rose-300">{error}</div>}
+    {notice && <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] p-4 text-xs text-emerald-300">{notice}</div>}
+    {plan && <div className="panel space-y-5 rounded-2xl p-5 md:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">Generated plan · {plan.mode==="task"?"One-time task":"Reusable test"}</div><h2 className="text-lg font-semibold text-slate-100">{plan.summary}</h2><p className="mt-1 text-xs text-slate-500">{plan.message}</p></div><span className="rounded-full border border-amber-300/20 bg-amber-300/[0.06] px-3 py-1.5 text-[10px] font-medium text-amber-200">Review required</span></div>
+      {plan.questions.length>0 && <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.05] p-4"><div className="mb-2 text-xs font-semibold text-amber-200">More information needed</div><ul className="list-disc space-y-1 pl-5 text-xs text-slate-300">{plan.questions.map((question,index)=><li key={index}>{question}</li>)}</ul></div>}
+      <div><div className="mb-3 flex items-center justify-between"><span className="text-xs font-semibold text-slate-200">Action sequence</span><span className="text-[10px] text-slate-500">{plan.spec.steps.length} steps</span></div>
+        <div className="space-y-2">{plan.spec.steps.map((step,index)=><div key={step.id||index} className="flex items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-400/10 text-[10px] font-semibold text-indigo-200">{index+1}</span><div className="min-w-0 flex-1"><div className="text-xs font-semibold text-slate-200">{String(step.action).replaceAll("_"," ")}</div><div className="mt-1 break-words font-mono text-[10px] text-slate-500">{step.locator ? `${step.locator.strategy}: ${step.locator.name || step.locator.value}` : step.url || step.expected || step.value || step.name || ""}</div></div>{plan.sensitive_steps.some(item=>item.step_id===step.id) && <span className="shrink-0 rounded-md bg-amber-300/10 px-2 py-1 text-[9px] text-amber-200">Sensitive</span>}</div>)}</div>
+      </div>
+      {plan.sensitive_steps.length>0 && <div className="rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-4"><div className="mb-2 flex items-center gap-2 text-xs font-semibold text-amber-200"><LockKeyhole size={13}/> Sensitive actions detected</div><p className="text-[10px] leading-relaxed text-slate-400">Trusted mode does not silently approve business commits. These steps need explicit workspace authorization before unattended execution.</p></div>}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4"><div className="text-[10px] text-slate-500">Plan validated against Test Spec v1 · Not executed</div>{plan.mode==="test" && plan.ready_for_review && <button disabled={saving} onClick={()=>void saveAsDraft()} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">{saving?"Saving draft…":"Save as test draft"}</button>}</div>
     </div>}
   </div>;
 }
