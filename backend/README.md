@@ -52,4 +52,5 @@ python manage.py test workspaces projects
 python manage.py check
 ```
 
-Browser execution, AI orchestration, Celery jobs, invitations, billing, and self-service registration are not implemented yet.
+The local Playwright execution worker is available; see [the engine guide](../engine/README.md). Distributed scheduling, AI orchestration, live WebSocket updates, invitations, billing, and self-service registration are not implemented yet.
+\n\n## Browser worker\n\nInstall Chromium with `python -m playwright install chromium`, then run `python manage.py run_browser_worker`. The worker polls queued runs. See `../engine/README.md` for the security boundary and local setup.\n
