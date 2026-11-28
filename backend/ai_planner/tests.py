@@ -103,6 +103,8 @@ class AIPlanSchemaTests(TestCase):
     @patch("ai_planner.views.generate_plan")
     @patch("ai_planner.views.observe_page")
     def test_authenticated_plan_context_contains_aliases_but_never_secret_values(self, observe_page, generate_plan, environment_credentials):
+        ProjectSecret.objects.create(environment=self.environment, name="odoo_username", encrypted_value=b"ciphertext-user", updated_by=self.user)
+        ProjectSecret.objects.create(environment=self.environment, name="odoo_password", encrypted_value=b"ciphertext-password", updated_by=self.user)
         environment_credentials.return_value = {
             "odoo_username": "qa-user@example.com",
             "odoo_password": "private-test-password",
