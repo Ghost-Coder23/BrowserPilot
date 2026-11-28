@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 from unittest.mock import patch
 
 from executions.models import ExecutionRun
-from projects.models import Project, ProjectEnvironment
+from projects.models import Project, ProjectEnvironment, ProjectSecret
 from workspaces.models import Workspace, WorkspaceMembership
 
 from .schemas import trusted_execution_check, validate_plan
@@ -21,7 +21,7 @@ class AIPlanSchemaTests(TestCase):
             workspace=self.workspace, name="ERP", application_url="https://erp.example.com",
             created_by=self.user,
         )
-        ProjectEnvironment.objects.create(project=self.project, name="Staging", base_url=self.project.application_url, is_default=True)
+        self.environment = ProjectEnvironment.objects.create(project=self.project, name="Staging", base_url=self.project.application_url, is_default=True)
 
     def test_valid_plan_and_sensitive_action_classification(self):
         result = validate_plan({
@@ -173,6 +173,66 @@ class AIPlanSchemaTests(TestCase):
         self.assertEqual(run.status, ExecutionRun.Status.QUEUED)
         self.assertIn("AI task", run.test_case.title)
         self.assertEqual(run.test_version.spec["steps"][0]["id"], "open-purchases")
+
+    def test_ai_execute_accepts_saved_secret_alias_and_scopes_run_to_environment(self):
+        import os
+        from unittest.mock import patch
+        from projects.vault import encrypt_secret
+
+        with patch.dict(os.environ, {"BROWSERPILOT_VAULT_KEY": "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="}):
+            ProjectSecret.objects.create(
+                environment=self.environment,
+                name="odoo_password",
+                encrypted_value=encrypt_secret("test-only-password"),
+                updated_by=self.user,
+            )
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/execute/",
+            {
+                "instruction": "Sign in using the saved odoo password",
+                "summary": "Sign in to ERP",
+                "environment_id": str(self.environment.id),
+                "spec": {
+                    "schema_version": 1,
+                    "steps": [{
+                        "id": "fill-password", "action": "fill",
+                        "locator": {"strategy": "label", "value": "Password"},
+                        "value": "{{secret:odoo_password}}",
+                    }],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 202)
+        run = ExecutionRun.objects.get(pk=response.data["run"]["id"])
+        self.assertEqual(run.environment, self.environment)
+        self.assertEqual(run.test_version.spec["steps"][0]["value"], "{{secret:odoo_password}}")
+        self.assertNotIn("test-only-password", str(run.test_version.spec))
+
+    def test_ai_execute_rejects_missing_secret_alias(self):
+        client = APIClient()
+        client.force_authenticate(self.user)
+        response = client.post(
+            f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/ai/execute/",
+            {
+                "instruction": "Sign in using the saved password",
+                "summary": "Sign in to ERP",
+                "environment_id": str(self.environment.id),
+                "spec": {
+                    "schema_version": 1,
+                    "steps": [{
+                        "id": "fill-password", "action": "fill",
+                        "locator": {"strategy": "label", "value": "Password"},
+                        "value": "{{secret:missing_password}}",
+                    }],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ExecutionRun.objects.count(), 0)
 
     def test_ai_execute_endpoint_blocks_unrequested_confirmation(self):
         client = APIClient()
