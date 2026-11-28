@@ -34,7 +34,7 @@ def summarize_page(page):
     controls = page.locator(
         "button, a, input, select, textarea, [role='button'], "
         "[role='link'], [role='menuitem'], [role='tab']"
-    ).evaluate_all("""elements => elements.slice(0, 120).map((element, index) => {
+    ).evaluate_all("""elements => elements.slice(0, 60).map((element, index) => {
         const style = window.getComputedStyle(element);
         const rect = element.getBoundingClientRect();
         const visible = style.display !== "none" && style.visibility !== "hidden" &&
@@ -75,7 +75,7 @@ def summarize_page(page):
     return {
         "title": _redact(title)[:200],
         "url": safe_url,
-        "text": _redact(body_text)[:10000],
+        "text": _redact(body_text)[:6000],
         "controls": clean_controls,
         "control_count": len(clean_controls),
         "observation": "Read-only visible page inspection. Form values and credentials were not collected.",
