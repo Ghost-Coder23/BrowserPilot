@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from projects.models import Project, ProjectEnvironment
+from ai_planner.schemas import classify_sensitive_steps, trusted_execution_check
 from workspaces.models import Workspace
 from workspaces.permissions import IsWorkspaceMember
 from tests_app.models import TestCase, TestVersion
@@ -48,13 +49,22 @@ class ExecutionRunListCreateView(WorkspaceExecutionMixin, generics.ListCreateAPI
             test_case__workspace=self.get_workspace(),
             test_case__project=self.get_project(),
         )
+        project = self.get_project()
+        if project.status != Project.Status.ACTIVE:
+            raise ValidationError("Only active projects can be executed.")
         if version.test_case.status == TestCase.Status.ARCHIVED:
             raise ValidationError("Archived tests cannot be executed.")
         environment_id = request.data.get("environment_id")
-        environment = get_object_or_404(ProjectEnvironment, project=self.get_project(), pk=environment_id) if environment_id else self.get_project().environments.filter(is_default=True).first()
+        environment = get_object_or_404(ProjectEnvironment, project=project, pk=environment_id) if environment_id else project.environments.filter(is_default=True).first()
+        environment_type = environment.environment_type if environment else project.environment
+        sensitive_steps = classify_sensitive_steps(version.spec.get("steps", []))
+        reusable_instruction = " ".join((version.title, version.description, version.test_case.title, version.test_case.description))
+        allowed, reason = trusted_execution_check(reusable_instruction, sensitive_steps, environment_type)
+        if not allowed:
+            raise ValidationError({"detail": reason, "sensitive_steps": sensitive_steps})
         run = ExecutionRun.objects.create(
             workspace=self.get_workspace(),
-            project=self.get_project(),
+            project=project,
             test_case=version.test_case,
             test_version=version,
             requested_by=request.user,
