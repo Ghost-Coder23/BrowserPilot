@@ -84,3 +84,14 @@ Application-level DNS checks alone cannot eliminate DNS rebinding races.
 - Live browser streaming/WebSockets, user-authorized credential vault, workspace
   action grants, distributed workers, cancellation, retry policies and richer task
   history remain future work.
+
+
+## Authenticated environments and credential vault
+
+Project environments have independent URLs and credential sets. Select an environment when planning and queueing an AI task. The planner receives only the names of credentials available in that environment, never their values. It can generate fill actions with placeholders such as `{{secret:odoo_username}}`; the worker resolves those placeholders in memory.
+
+The credential vault uses Fernet authenticated encryption. Configure `BROWSERPILOT_VAULT_KEY` in both API and worker processes, keep it outside source control and the database, and maintain a secure backup. The vault API returns metadata only. Missing aliases are rejected before queueing. Runtime errors are redacted from persisted execution messages.
+
+The executor applies Chromium `-webkit-text-security: disc` styling to fields filled from secret placeholders so the entered characters are obscured in video and screenshots. This is a visual masking measure, not a substitute for avoiding sensitive page content in recordings; applications may display submitted usernames elsewhere after login. Use synthetic accounts and review artifacts before sharing them.
+
+This milestone does not import an existing user browser profile or reuse a logged-in Chrome session. It performs fresh isolated sessions and can authenticate by entering environment-scoped credentials into observed login forms. MFA, CAPTCHA, SSO flows, session persistence and private-network access require separate support.
