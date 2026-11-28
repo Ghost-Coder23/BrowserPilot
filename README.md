@@ -1,66 +1,83 @@
 # BrowserPilot
 
-AI-powered browser testing and workflow automation.
+AI-powered browser testing and workflow automation by BC Labs.
 
-BrowserPilot turns plain-English instructions, recorded browser activity, and UAT documents into structured browser tests. It executes tests with Playwright, captures evidence, validates outcomes, and supports deterministic replay without requiring an AI call for every run.
+BrowserPilot is being built to turn plain-English instructions into real browser workflows. The AI plans actions from the observed application interface; Playwright executes validated actions and records what happened.
 
-## Product direction
+## Product experience
 
-BrowserPilot is designed as one workspace with two experiences:
+- **Developer Mode:** structured test authoring, selectors, assertions, debugging and detailed execution evidence.
+- **Business Mode:** describe a workflow in plain English, review the plan, run a one-time task or save a reusable test.
+- Both modes share the same workspace, projects, permissions, execution engine and evidence.
 
-- **Developer Mode** — test authoring, browser recording, selectors, assertions, debugging, test suites, and execution details.
-- **Business Mode** — plain-English test creation, business workflows, approvals, readable results, and reports.
+## Current implementation
 
-Both modes use the same projects, tests, execution engine, permissions, and evidence.
+| Capability | Status |
+|---|---|
+| Next.js dashboard and Django API | Implemented |
+| Authentication, workspaces and project management | Implemented |
+| Versioned Test Library and structured Test Spec v1 | Implemented |
+| Playwright Chromium worker | Implemented |
+| Browser interaction recording | Implemented |
+| Automatic WebM video with visible pointer/click rings | Implemented |
+| Step timings, screenshots and artifact access | Implemented |
+| OpenRouter AI planner using `openrouter/free` by default | Implemented |
+| Live page observation of visible controls | Implemented |
+| AI one-time task queue | Implemented |
+| AI reusable test draft generation | Implemented |
+| Authenticated browser session / credential vault | Not yet implemented |
+| Customer local agent for private apps | Not yet implemented |
+| Live WebSocket streaming, distributed workers and retries | Planned |
 
-## Confirmed architecture
+The current remote observer starts a fresh unauthenticated browser session. It can inspect public application pages and login screens, but it cannot yet reuse an existing Odoo/Django login session or safely retrieve stored credentials. Local/private targets need the future local-agent workflow.
+
+## Architecture in use
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js, TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | Django, Django REST Framework |
-| Browser automation | Playwright for Python |
-| AI orchestration | Python, Pydantic |
-| Background jobs | Celery, Redis |
-| Database | PostgreSQL |
-| Realtime updates | Django Channels, WebSockets |
-| Artifact storage | Local filesystem for self-hosted; S3-compatible storage for SaaS |
-| Deployment | Docker Compose initially |
+| Frontend | Next.js, TypeScript, Tailwind CSS |
+| API/control plane | Django, Django REST Framework |
+| Browser execution | Python, Playwright, Chromium |
+| AI planning | OpenRouter API, validated JSON action plans |
+| Database | SQLite for local development; PostgreSQL supported |
+| Evidence | Local filesystem with authenticated artifact endpoints |
 
-The initial backend is a modular monolith with isolated browser execution workers. We are not starting with microservices or Kubernetes.
+Celery/Redis, Django Channels/WebSockets, S3 storage, smart multi-provider routing and local-agent deployment are architecture targets, not yet active runtime dependencies.
 
-## AI architecture
+## AI execution flow
 
-- Platform, workspace, and user-level provider configuration.
-- Customers may use their own API keys or authorized BC Labs platform credits.
-- Self-hosted installations may use cloud providers and local models.
-- API credentials are entered through the interface, encrypted server-side, and never returned to the browser after saving.
-- Smart model routing selects a model based on task complexity, capability requirements, availability, and budget.
-- Automatic fallback is allowed only to explicitly approved compatible providers and billing sources.
-- Deterministic test replay does not require an AI request.
+1. Inspect the project's configured URL in an isolated Chromium browser.
+2. Collect sanitized visible page text and interactive controls; do not collect form values or passwords.
+3. Send the user's instruction and page context to the configured AI provider.
+4. Validate the response against Test Spec v1 and the project's hostname allowlist.
+5. Queue an authorized one-time task or save a reusable test draft.
+6. Execute with Playwright and capture video, cursor/click indicators, screenshots and step results.
 
-## Execution architecture
+The model never executes arbitrary JavaScript, Python or shell commands.
 
-- Remote browser workers and customer-side local agents.
-- Dependency-aware scheduling with sequential and parallel execution.
-- Automatic concurrency management with administrator controls.
-- Priority-based queues and platform-enforced resource ceilings.
-- Live observation through status and screenshot updates. Users do not take over the browser session.
-- Browser actions are validated structured instructions; the AI does not execute arbitrary code.
+## Trusted execution policy
 
-## Security principles
+The selected default is **trusted**: routine, validated workflows can run without per-step confirmation. The first release still blocks high-impact actions such as payments, deletion, cancellation and external messaging until explicit workspace authorization grants exist. Confirm/approve/validate/post/submit actions must be explicitly requested and are restricted to development/staging for unattended execution. Sensitive actions are not run unattended in production.
 
-- Strict platform, workspace, and user isolation.
-- Encrypted credentials and server-side secret handling.
-- Signed worker jobs and authenticated local-agent connections.
-- Browser sandboxing, resource limits, target allowlists, and network-level SSRF protection.
-- Mask credentials and sensitive data in logs and screenshots.
-- Production environments are restricted by default; destructive actions require explicit authorization.
+## Security and privacy
 
-## Development approach
+- Workspace membership and role checks protect API operations and artifacts.
+- Browser navigation and subresource requests are checked against approved project hosts.
+- Page observation does not collect input values, cookies, browser storage or passwords.
+- Visible page context is sent to the configured AI provider; use synthetic test data and avoid sensitive pages unless provider data-sharing is permitted.
+- Application-level DNS checks are not a substitute for container/VM network egress restrictions. Browser workers must be isolated from private/internal and metadata networks.
 
-Build the premium user interface and design system first, then implement the Django API and browser execution foundation in small tested increments. Keep changes on development branches and merge to `main` only after review.
+## Setup and documentation
 
-## Status
+- [Architecture](docs/architecture.md)
+- [AI execution workflow](docs/ai-execution.md)
+- [Live browser execution and security](docs/live-browser-execution.md)
+- [Browser worker guide](engine/README.md)
+- [Backend setup](backend/README.md)
+- [Frontend setup](frontend/README.md)
 
-Project initialized. Detailed implementation milestones and acceptance criteria will be maintained in `docs/architecture.md`.
+For local development, install the Python dependencies and Chromium, migrate the database, provision a Django user, run the Django API and Next.js frontend, and start `python manage.py run_browser_worker` in a separate backend process. The API also needs Chromium installed for the live observer endpoint.
+
+## Branch policy
+
+All implementation work is on `develop`. `main` remains reserved for reviewed, tested releases.
