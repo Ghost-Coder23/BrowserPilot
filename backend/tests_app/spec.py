@@ -86,8 +86,11 @@ def validate_test_spec(value):
             raise serializers.ValidationError({prefix: "Unsupported mouse button."})
         if action == "click" and ("click_count" in step) and (not isinstance(step["click_count"], int) or not 1 <= step["click_count"] <= 3):
             raise serializers.ValidationError({prefix: "click_count must be between 1 and 3."})
-        if action == "scroll" and step.get("direction", "down") not in {"up", "down", "left", "right"}:
-            raise serializers.ValidationError({prefix: "scroll direction must be up, down, left or right."})
+        if action == "scroll":
+            if step.get("direction", "down") not in {"up", "down", "left", "right"}:
+                raise serializers.ValidationError({prefix: "scroll direction must be up, down, left or right."})
+            if "amount" in step and (not isinstance(step["amount"], int) or isinstance(step["amount"], bool) or not 1 <= step["amount"] <= 5000):
+                raise serializers.ValidationError({prefix: "scroll amount must be between 1 and 5000."})
         if action == "wait":
             if step.get("condition") not in {"visible", "hidden", "url", "load_state", "timeout"}:
                 raise serializers.ValidationError({prefix: "Unsupported wait condition."})
