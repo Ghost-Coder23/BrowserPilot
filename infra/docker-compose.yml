@@ -13,7 +13,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks: [internal]
+    networks: [data]
 
   api:
     build:
@@ -41,7 +41,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 45s
-    networks: [internal]
+    networks: [internal, data]
 
   worker:
     build:
@@ -61,7 +61,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    networks: [internal]
+    networks: [internal, data]
 
   frontend:
     build:
@@ -89,6 +89,10 @@ volumes:
 networks:
   internal:
     driver: bridge
+  data:
+    name: browserpilot_data
+    driver: bridge
+    internal: true
   proxy:
     name: browserpilot_proxy
     driver: bridge
