@@ -2,7 +2,7 @@
 
 Django REST Framework control-plane API. The current backend slice provides JWT authentication, workspace membership, project CRUD, project environments, and workspace-scoped access control.
 
-## Local setup
+## Container deployment\n\nFor a single-VPS Docker deployment, use the root [deployment guide](../docs/deployment.md). The Compose stack runs PostgreSQL, the API, one sequential Playwright worker and the Next.js frontend. The API and worker share the same `BROWSERPILOT_VAULT_KEY` and media volume.\n\n## Local setup
 
 Requires Python 3.11+. The example configuration uses SQLite so you can start without installing PostgreSQL. PostgreSQL is supported by setting `DATABASE_URL`.
 
@@ -88,4 +88,4 @@ Credential API (workspace owner/admin/developer):
 
 Use lowercase aliases such as `odoo_username` and `odoo_password`. AI plans may refer to them as `{{secret:odoo_username}}` and `{{secret:odoo_password}}` in a `fill` step. The observer and worker decrypt values transiently in backend memory; the AI provider receives only aliases and sanitized page summaries. The worker fills them at runtime and masks credential fields with Chromium text-security styling in recorded video and screenshots. Secret placeholders—not plaintext—are stored in immutable test versions.
 
-The worker must receive the same `BROWSERPILOT_VAULT_KEY` as the API. Configure the key before using the vault; do not use a development key in production.
+The worker must receive the same `BROWSERPILOT_VAULT_KEY` as the API. Configure the key before using the vault; do not use a development key in production. The Docker Compose setup reads the same root `.env` file for both processes.
