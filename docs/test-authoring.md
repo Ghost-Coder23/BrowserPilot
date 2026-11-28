@@ -74,3 +74,8 @@ The local Playwright worker is now available as a separate process. A run reques
 The Test Library can queue a run and polls its status while queued/running. Install Chromium with `python -m playwright install chromium` before starting the worker. See [the engine guide](../engine/README.md).
 
 This is a single-process local development worker. Distributed scheduling, worker heartbeats, cancellation, retries, WebSocket streaming, browser video/traces, AI step generation, and autonomous recording remain future work. Network-level egress restrictions are mandatory before running untrusted workloads; the application-level DNS check alone cannot eliminate DNS rebinding races.
+
+
+## Browser recording foundation
+
+The Playwright recording engine and recording-import endpoint are now implemented. See [Browser Recording](browser-recording.md) for supported captured actions, privacy behavior, allowlist enforcement and the draft import API. This is the recording core only: a hosted interactive browser session and dashboard recording controls are still required before end users can record directly inside BrowserPilot.
