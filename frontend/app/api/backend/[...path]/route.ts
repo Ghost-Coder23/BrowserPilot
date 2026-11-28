@@ -17,6 +17,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     headers: {
       ...(request.headers.get("content-type") ? { "Content-Type": request.headers.get("content-type")! } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(request.headers.get("range") ? { Range: request.headers.get("range")! } : {}),
     },
     ...(requestBody !== undefined ? { body: requestBody } : {}),
     cache: "no-store",
@@ -36,8 +37,14 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     }
   }
   const contentType = upstream.headers.get("content-type") || "application/json";
-  const body = contentType.startsWith("image/") ? await upstream.arrayBuffer() : await upstream.text();
-  const response = new NextResponse(body, { status: upstream.status, headers: { "Content-Type": contentType } });
+  const isMedia = contentType.startsWith("image/") || contentType.startsWith("video/");
+  const body = isMedia ? await upstream.arrayBuffer() : await upstream.text();
+  const responseHeaders = new Headers({ "Content-Type": contentType });
+  for (const header of ["content-range", "accept-ranges", "content-length"]) {
+    const value = upstream.headers.get(header);
+    if (value) responseHeaders.set(header, value);
+  }
+  const response = new NextResponse(body, { status: upstream.status, headers: responseHeaders });
   if (rotated) {
     const secure = process.env.NODE_ENV === "production";
     response.cookies.set(ACCESS_COOKIE, rotated.access, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 15 * 60 });
