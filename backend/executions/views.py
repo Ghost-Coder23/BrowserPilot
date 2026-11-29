@@ -51,7 +51,7 @@ class ExecutionRunListCreateView(WorkspaceExecutionMixin, generics.ListCreateAPI
         )
         project = self.get_project()
         if project.status != Project.Status.ACTIVE:
-            raise ValidationError("Only active projects can be executed.")
+            raise ValidationError({"detail": "Only active projects can be executed."})
         if version.test_case.status == TestCase.Status.ARCHIVED:
             raise ValidationError("Archived tests cannot be executed.")
         environment_id = request.data.get("environment_id")
