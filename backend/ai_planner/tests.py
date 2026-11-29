@@ -172,6 +172,8 @@ class AIPlanSchemaTests(TestCase):
         self.assertNotIn("qa-user@example.com", context)
         self.assertNotIn("private-test-password", context)
 
+    @patch("ai_planner.views.generate_plan")
+    @patch("ai_planner.views.observe_page")
     def test_selected_production_environment_blocks_unattended_confirmation(self, observe_page, generate_plan):
         production = ProjectEnvironment.objects.create(
             project=self.project,
@@ -205,6 +207,8 @@ class AIPlanSchemaTests(TestCase):
         self.assertFalse(response.data["eligible_for_trusted_execution"])
         self.assertIn("production", response.data["eligibility_reason"].lower())
 
+    @patch("ai_planner.views.generate_plan")
+    @patch("ai_planner.views.observe_page")
     def test_plan_automatically_observes_project_when_context_missing(self, observe_page, generate_plan):
         observe_page.return_value = {
             "title": "Purchases", "url": "https://erp.example.com/web",
