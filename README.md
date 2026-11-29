@@ -74,6 +74,7 @@ The selected default is **trusted**: routine, validated workflows can run withou
 
 - [Africa hybrid launch and monetization plan](docs/commercial-launch-plan.md)
 - [30-day private pilot playbook](docs/private-pilot-playbook.md)
+- [Pilot outreach and qualification kit](docs/pilot-outreach-kit.md)
 - [Architecture](docs/architecture.md)
 - [AI execution workflow](docs/ai-execution.md)
 - [Live browser execution and security](docs/live-browser-execution.md)
