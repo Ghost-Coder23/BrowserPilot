@@ -79,4 +79,4 @@ class CredentialVaultTests(TestCase):
         other_workspace = Workspace.objects.create(name="Other", slug="other", created_by=other)
         WorkspaceMembership.objects.create(workspace=other_workspace, user=other, role="owner")
         self.client.force_authenticate(other)
-        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
