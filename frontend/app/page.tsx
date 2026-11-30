@@ -789,7 +789,8 @@ function TestSuitesScreen({workspaceId}:{workspaceId:string}) {
     catch(err){setError(err instanceof Error?err.message:"Could not delete suite.");}finally{setSaving(false);}
   };
 
-  const publishedTests=tests.filter(test=>test.versions?.length&&test.status!=="archived");\n  const availableVersions=publishedTests.flatMap(test=>test.versions.map(version=>({id:version.id,number:version.number,title:version.title,testCaseId:test.id,testTitle:test.title})));
+  const publishedTests=tests.filter(test=>test.versions?.length&&test.status!=="archived");
+  const availableVersions=publishedTests.flatMap(test=>test.versions.map(version=>({id:version.id,number:version.number,title:version.title,testCaseId:test.id,testTitle:test.title})));
   return <div className="space-y-6">
     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
       <div><div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><Boxes size={13}/> Workspace / test orchestration</div><h1 className="text-3xl font-semibold tracking-tight text-gradient">Test suites</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Group published test versions into repeatable collections. The selected versions and their order stay stable when drafts change.</p></div>
