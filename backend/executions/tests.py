@@ -113,7 +113,35 @@ class ExecutionApiTests(TestCase):
         self.assertEqual(wrong.status_code, 404)
 
 
-class BrowserWorkerRecoveryTests(ExecutionApiTests):
+class BrowserWorkerRecoveryTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="worker-recovery", password="Strong-test-pass-123")
+        self.workspace = Workspace.objects.create(
+            name="Worker Recovery", slug="worker-recovery", created_by=self.owner
+        )
+        self.project = Project.objects.create(
+            workspace=self.workspace,
+            name="Recovery ERP",
+            application_url="https://erp.example.com",
+            created_by=self.owner,
+        )
+        self.test_case = BrowserTestCase.objects.create(
+            workspace=self.workspace,
+            project=self.project,
+            title="Recovery smoke test",
+            created_by=self.owner,
+            draft_spec=SPEC,
+            status="published",
+        )
+        self.version = TestVersion.objects.create(
+            test_case=self.test_case,
+            number=1,
+            title="Recovery smoke test",
+            description="",
+            spec=SPEC,
+            published_by=self.owner,
+        )
+
     def test_worker_restart_fails_interrupted_runs_but_preserves_queued_runs(self):
         interrupted = ExecutionRun.objects.create(
             workspace=self.workspace,
