@@ -1,6 +1,7 @@
 import re
 import time
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -9,6 +10,21 @@ from .security import TargetBlocked, validate_request_target
 
 class StepExecutionError(RuntimeError):
     pass
+
+
+def _redact_text(value, secrets=None):
+    text = str(value)
+    for secret in (secrets or {}).values():
+        if isinstance(secret, str) and secret:
+            text = text.replace(secret, "[REDACTED]")
+    return text
+
+
+def _safe_url(value):
+    if not value:
+        return ""
+    parsed = urlsplit(value)
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
 
 
 def _locator(page, definition):
@@ -202,14 +218,15 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                             and isinstance(step.get("value"), str)
                             and step["value"].startswith("{{secret:")
                         )
-                        entry["error"] = (
+                        entry["error"] = _redact_text(
                             "Credential field fill failed; secret value redacted."
-                            if is_secret_fill else str(exc)[:1000]
+                            if is_secret_fill else str(exc)[:1000],
+                            secrets,
                         )
                         status = "failed"
                     entry["duration_ms"] = round((time.monotonic() - step_started) * 1000)
                     entry["video_end_ms"] = max(0, round((time.monotonic() - recording_started) * 1000))
-                    entry["url"] = page.url if page.url else ""
+                    entry["url"] = _safe_url(page.url)
                     steps.append(entry)
                     if entry["status"] == "failed":
                         try:
@@ -250,7 +267,7 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                 "step_id": "browser-launch",
                 "action": "launch",
                 "status": "failed",
-                "error": str(exc)[:1000],
+                "error": _redact_text(str(exc)[:1000], secrets),
                 "duration_ms": 0,
                 "url": "",
             })
@@ -280,7 +297,7 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
     return {
         "status": status,
         "steps": steps,
-        "security_warnings": list(dict.fromkeys(security_errors)),
+        "security_warnings": list(dict.fromkeys(_redact_text(item, secrets) for item in security_errors)),
         "duration_ms": round((time.monotonic() - started) * 1000),
         "artifact_names": sorted(path.name for path in artifacts_dir.iterdir() if path.is_file() and path.suffix.lower() in {".png", ".webm"}),
     }
