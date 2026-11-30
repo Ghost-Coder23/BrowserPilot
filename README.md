@@ -202,7 +202,7 @@ Every thoughtful issue, contribution, and star helps the project grow.
 
 ## License
 
-A repository license has not yet been added. Until the maintainers select and publish a license, do not assume that the code is available for unrestricted reuse, modification, or redistribution. We intend to make the licensing decision explicit before promoting BrowserPilot as an openly licensed project.
+BrowserPilot is released under the [MIT License](LICENSE). You may use, copy, modify, merge, publish, distribute, sublicense, and sell copies of the software, subject to the license terms and notice requirements.
 
 ---
 
