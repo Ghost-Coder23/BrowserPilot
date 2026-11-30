@@ -1,90 +1,209 @@
 # BrowserPilot
 
-AI-powered browser testing and workflow automation by BC Labs.
+<p align="center">
+  <strong>AI-assisted browser testing, from plain-English intent to reproducible evidence.</strong>
+</p>
 
-BrowserPilot is being built to turn plain-English instructions into real browser workflows. The AI plans actions from the observed application interface; Playwright executes validated actions and records what happened.
+<p align="center">
+  Turn a browser workflow into a structured test, run it with Playwright, and keep the screenshots, video, and step-by-step results.
+</p>
 
-## Product experience
+<p align="center">
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml"><img alt="Backend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml/badge.svg?branch=develop"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml"><img alt="Frontend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml/badge.svg?branch=develop"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml"><img alt="Container CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml/badge.svg?branch=develop"></a>
+</p>
 
-- **Developer Mode:** structured test authoring, selectors, assertions, debugging and detailed execution evidence.
-- **Business Mode:** describe a workflow in plain English, review the plan, run a one-time task or save a reusable test.
-- Both modes share the same workspace, projects, permissions, execution engine and evidence.
+<p align="center">
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/issues">Report a bug</a> ·
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/discussions">Discuss an idea</a> ·
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/fork">Fork the project</a>
+</p>
 
-## Current implementation
+BrowserPilot is an AI-assisted browser testing project from **BC Labs**. It is being built to help developers and teams describe a web workflow in ordinary language, turn that intent into a validated test, execute it in a real Chromium browser, and inspect what happened.
 
-| Capability | Status |
+The goal is not to let an AI run arbitrary code in your browser. BrowserPilot uses structured, validated test actions and a Playwright worker, then captures execution evidence you can inspect and debug.
+
+> **Project status:** Active development. The core dashboard, API, structured test library, AI planning flow, Chromium execution worker, and evidence capture are implemented. This is an early-stage project, not yet a hardened production SaaS. See [current status and limitations](#project-status).
+
+## Why BrowserPilot?
+
+Browser testing often involves repetitive setup, brittle scripts, and evidence scattered across screenshots, logs, and browser sessions.
+
+BrowserPilot is designed to bring those pieces together:
+
+- **Describe the workflow:** start with a plain-English instruction.
+- **Observe the application:** inspect visible page controls and build context for planning.
+- **Create a structured test:** validate the proposed actions before execution.
+- **Run in a real browser:** execute with Playwright and Chromium.
+- **Keep the evidence:** review screenshots, video, step results, and timings.
+- **Reuse the work:** save a successful workflow as a versioned test.
+
+## What it looks like
+
+> Product screenshots and a short end-to-end demo will be added here as the interface and onboarding flow are finalized.
+
+If you are interested in trying the project or helping shape the developer experience, please open a GitHub Discussion.
+
+## Key capabilities
+
+| Capability | Current state |
 |---|---|
-| Next.js dashboard and Django API | Implemented |
-| Authentication, workspaces and project management | Implemented |
+| Next.js dashboard and Django REST API | Implemented |
+| Authentication, workspaces, memberships and projects | Implemented |
 | Versioned Test Library and structured Test Spec v1 | Implemented |
-| Playwright Chromium worker | Implemented |
+| Playwright Chromium execution worker | Implemented |
 | Browser interaction recording | Implemented |
-| Automatic WebM video with visible pointer/click rings | Implemented |
-| Step timings, screenshots and artifact access | Implemented |
-| OpenRouter AI planner using `openrouter/free` by default | Implemented |
-| Live page observation of visible controls | Implemented |
+| WebM video, screenshots, pointer/click indicators | Implemented |
+| Step-level results and execution timings | Implemented |
+| OpenRouter AI planning (openrouter/free default) | Implemented |
+| Live observation of visible page controls | Implemented |
 | AI one-time task queue | Implemented |
-| AI reusable test draft generation | Implemented |
-| Environment-scoped encrypted credential vault and authenticated login replay | Implemented |
-| Existing browser-profile reuse, MFA/SSO and persistent sessions | Planned |
-| Customer local agent for private apps | Not yet implemented |
-| Dockerfiles, PostgreSQL Compose stack and single-worker deployment guide | Added; clean VPS verification pending |
-| Live WebSocket streaming, distributed workers and retries | Planned |
+| AI-generated reusable test drafts | Implemented |
+| Environment-scoped encrypted credential vault | Implemented |
+| Test suites with explicit version ordering | Implemented |
+| Multi-worker distributed execution and automatic retries | Planned |
+| Live WebSocket execution streaming | Planned |
+| Local agent for private/LAN applications | Planned |
+| MFA/SSO and persistent browser profiles | Planned |
 
-The observer uses a fresh isolated browser session. When it recognizes a login form and the selected environment has saved credentials, it signs in transiently to inspect the authenticated page. The execution worker repeats sign-in in its own fresh session before running the workflow. Existing browser profiles, MFA/SSO and local/private targets need later milestones.
+Some dashboard areas still contain illustrative prototype data. Do not assume every screen represents a completed production feature.
 
-## Architecture in use
+## How it works
+
+1. **Connect a project environment.** Configure the target URL and allowed hostnames.
+2. **Observe the page.** BrowserPilot opens an isolated Chromium session and summarizes visible controls.
+3. **Ask for a workflow.** Describe the task you want to test in plain language.
+4. **Plan and validate.** The AI returns a structured action plan. The backend validates it against the supported Test Spec, environment policy, and hostname allowlist.
+5. **Execute.** The worker runs the approved actions in a fresh browser session.
+6. **Review evidence.** Inspect the video, screenshots, step outcomes, and timings.
+7. **Save and reuse.** Turn a successful workflow into a reusable, versioned test.
+
+The AI does not execute arbitrary JavaScript, Python, or shell commands.
+
+## Architecture
 
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js, TypeScript, Tailwind CSS |
-| API/control plane | Django, Django REST Framework |
-| Browser execution | Python, Playwright, Chromium |
-| AI planning | OpenRouter API, validated JSON action plans |
-| Database | SQLite for local development; PostgreSQL supported |
-| Evidence | Local filesystem with authenticated artifact endpoints |
+| API and control plane | Django, Django REST Framework |
+| Browser automation | Python, Playwright, Chromium |
+| AI planning | OpenRouter API with validated structured output |
+| Database | SQLite for local development; PostgreSQL for deployment |
+| Evidence | Filesystem storage behind authenticated artifact endpoints |
+| Deployment | Docker Compose |
 
-Celery/Redis, Django Channels/WebSockets, S3 storage, smart multi-provider routing and local-agent deployment are architecture targets, not yet active runtime dependencies. Some dashboard areas still use illustrative prototype data.
+The current deployment is a single-server MVP with one sequential browser worker. Celery/Redis, WebSockets, distributed workers, and object storage are not current runtime dependencies.
 
-## AI execution flow
+## Getting started
 
-1. Inspect the selected environment URL in an isolated Chromium browser.
-2. If a recognizable login form and saved credentials are available, the backend observer signs in transiently and captures both login-page and authenticated-page controls.
-3. Send the instruction, sanitized page summaries and credential alias names—but never credential values—to the configured AI provider.
-4. Validate the response against Test Spec v1, the environment policy and the project hostname allowlist.
-5. Queue an authorized one-time task or save a reusable test draft.
-6. Execute in a fresh browser session: replay login using encrypted environment credentials, perform the requested workflow, and capture video, cursor/click indicators, screenshots and step results.
+The easiest documented deployment path today is the single-VPS Docker Compose setup.
 
-The model never executes arbitrary JavaScript, Python or shell commands.
+1. Read the [deployment guide](docs/deployment.md) for server requirements, environment variables, startup, and operations.
+2. Copy .env.production.example to .env and generate unique secrets as described in the guide.
+3. Start the Compose services and create the initial Django superuser.
+4. Sign in to the dashboard, create a workspace and project, and configure a development or staging environment.
 
-## Trusted execution policy
+**Important:** the deployment guide describes an MVP deployment. A clean VPS deployment and a complete real-world Odoo workflow have not yet been verified. Local development instructions are available in the [backend README](backend/README.md) and [frontend README](frontend/README.md).
 
-The selected default is **trusted**: routine, validated workflows can run without per-step confirmation. The first release still blocks high-impact actions such as payments, deletion, cancellation and external messaging until explicit workspace authorization grants exist. Create/save/confirm/approve/validate/post/submit actions must be explicitly requested and are restricted to development/staging for unattended execution. Sensitive actions are not run unattended in production.
+## AI provider configuration
 
-## Security and privacy
+BrowserPilot currently integrates with OpenRouter and uses openrouter/free as the default model setting. Configure OPENROUTER_API_KEY in your private environment file to enable AI planning.
 
-- Workspace membership and role checks protect API operations and artifacts.
-- Browser navigation and subresource requests are checked against approved project hosts.
-- Page observation never reads input values, passwords, hidden fields, cookies or browser storage; it can fill a recognizable login form with encrypted credentials held server-side.
-- The observer and worker decrypt credentials transiently in backend memory. The AI provider receives only alias names and sanitized page summaries, never credential values.
-- Visible page context is sent to the configured AI provider; use synthetic test data and avoid sensitive pages unless provider data-sharing is permitted.
-- Application-level DNS checks are not a substitute for container/VM network egress restrictions. Before accepting arbitrary user-supplied targets, enforce host-level egress restrictions for browser workers. The Compose network is a deployment baseline, not a complete hostile-target sandbox.
+Keep API keys out of source code, screenshots, issue reports, and commits. Never commit your real .env file.
 
-## Setup and documentation
+## Security model and responsible use
 
-- [Africa hybrid launch and monetization plan](docs/commercial-launch-plan.md)
-- [30-day private pilot playbook](docs/private-pilot-playbook.md)
-- [Pilot outreach and qualification kit](docs/pilot-outreach-kit.md)
+BrowserPilot is being developed with explicit execution boundaries:
+
+- Workspace membership and role checks protect project operations and evidence.
+- Browser navigation and subresource requests are checked against project-approved hosts.
+- Credentials are stored in an environment-scoped encrypted vault and decrypted transiently by the backend/worker.
+- The AI provider receives sanitized page summaries and secret alias names, not saved credential values.
+- Routine validated workflows can run under the configured trusted policy; high-impact actions such as payments, deletion, cancellation, and external messaging remain restricted.
+- Use dedicated development or staging systems and synthetic data while evaluating the project.
+
+**Network isolation is not complete.** Application-level hostname and DNS checks are not a substitute for host-level egress firewall rules. Before exposing BrowserPilot to untrusted users or arbitrary target URLs, isolate browser workers and block loopback, private, link-local, cloud metadata, and internal service ranges at the network boundary.
+
+Do not use production credentials or allow unattended sensitive production actions. Review the [AI execution workflow](docs/ai-execution.md), [live browser execution and security](docs/live-browser-execution.md), and [deployment guide](docs/deployment.md) before running real workflows.
+
+## Documentation
+
 - [Architecture](docs/architecture.md)
 - [AI execution workflow](docs/ai-execution.md)
 - [Live browser execution and security](docs/live-browser-execution.md)
 - [Browser worker guide](engine/README.md)
-- [Single-VPS Docker deployment guide](docs/deployment.md)
-- [Backend setup](backend/README.md)
-- [Frontend setup](frontend/README.md)
+- [Single-VPS deployment guide](docs/deployment.md)
+- [Backend development](backend/README.md)
+- [Frontend development](frontend/README.md)
+- [Africa hybrid launch and monetization plan](docs/commercial-launch-plan.md)
+- [Private pilot playbook](docs/private-pilot-playbook.md)
+- [Pilot outreach and qualification kit](docs/pilot-outreach-kit.md)
 
-For local development, install the Python dependencies and Chromium, migrate the database, provision a Django user, run the Django API and Next.js frontend, and start `python manage.py run_browser_worker` in a separate backend process. The API also needs Chromium installed for the live observer endpoint. For a single-VPS pilot, use the Docker Compose setup in [deployment.md](docs/deployment.md). Container builds and Compose validation are now part of CI; a clean VPS deployment and real Odoo workflow have not yet been verified.
+## Project status
 
-## Branch policy
+BrowserPilot is under active development. The core path from AI-assisted planning to structured test execution and evidence capture is implemented, and CI checks the backend, frontend, and container build.
 
-All implementation work is on `develop`. `main` remains reserved for reviewed, tested releases.
+Before recommending it for production or inviting external customers, the project still needs:
+
+- A complete clean-install walkthrough on a fresh machine and a full staging-app end-to-end test.
+- A deeper security review of workspace isolation, authentication, secret handling, evidence privacy, and high-impact actions.
+- Host-level network egress controls for browser workers.
+- Worker heartbeat/lease handling and recovery from hung jobs.
+- Verified backup and restore procedures for PostgreSQL, evidence files, and the vault key.
+- Removal or clear labeling of remaining prototype dashboard data.
+
+We prefer honest status reporting over claiming features are production-ready before they have been verified.
+
+## Roadmap
+
+The near-term priorities are:
+
+1. Make local installation and first-run onboarding straightforward.
+2. Complete end-to-end testing against a dedicated staging application.
+3. Improve security isolation and worker reliability.
+4. Add polished demo workflows, screenshots, and contributor documentation.
+5. Prepare a small, controlled pilot before expanding deployment and scaling features.
+
+Ideas and feedback are welcome. Please use [GitHub Discussions](https://github.com/Ghost-Coder23/BrowserPilot/discussions) for proposals and [Issues](https://github.com/Ghost-Coder23/BrowserPilot/issues) for reproducible bugs.
+
+## Contributing
+
+We want BrowserPilot to benefit from developers, testers, and automation enthusiasts.
+
+A good first contribution could be:
+
+- Improving setup instructions or troubleshooting.
+- Adding tests for serializers, API permissions, or execution edge cases.
+- Improving accessibility and usability in the dashboard.
+- Adding safe, reusable browser test examples.
+- Reporting reproducible bugs with sanitized logs and steps.
+
+Before opening a pull request:
+
+1. Search existing issues and pull requests to avoid duplicate work.
+2. Open an issue or discussion for significant changes.
+3. Keep changes focused and include tests where practical.
+4. Never include real credentials, personal data, customer URLs, or unredacted execution evidence.
+
+Implementation work currently happens on develop. The main branch is reserved for reviewed releases. Please target develop unless a maintainer requests otherwise.
+
+## Support the project
+
+If BrowserPilot looks useful:
+
+- **Star** the repository to help other developers discover it.
+- **Fork** it and experiment with your own workflows.
+- **Open an issue** when you find a reproducible bug.
+- **Join a discussion** to suggest features or share how you would use it.
+- **Contribute** documentation, tests, fixes, or examples.
+
+Every thoughtful issue, contribution, and star helps the project grow.
+
+## License
+
+A repository license has not yet been added. Until the maintainers select and publish a license, do not assume that the code is available for unrestricted reuse, modification, or redistribution. We intend to make the licensing decision explicit before promoting BrowserPilot as an openly licensed project.
+
+---
+
+Built by **BC Labs**.
