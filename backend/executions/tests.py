@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from projects.models import Project, AllowedDomain
@@ -150,6 +153,18 @@ class BrowserWorkerRecoveryTests(TestCase):
             test_version=self.version,
             requested_by=self.owner,
             status=ExecutionRun.Status.RUNNING,
+            started_at=timezone.now() - timedelta(minutes=10),
+            heartbeat_at=timezone.now() - timedelta(minutes=10),
+        )
+        active = ExecutionRun.objects.create(
+            workspace=self.workspace,
+            project=self.project,
+            test_case=self.test_case,
+            test_version=self.version,
+            requested_by=self.owner,
+            status=ExecutionRun.Status.RUNNING,
+            started_at=timezone.now(),
+            heartbeat_at=timezone.now(),
         )
         queued = ExecutionRun.objects.create(
             workspace=self.workspace,
@@ -160,12 +175,14 @@ class BrowserWorkerRecoveryTests(TestCase):
             status=ExecutionRun.Status.QUEUED,
         )
 
-        recovered_count = BrowserWorkerCommand()._fail_interrupted_runs()
+        recovered_count = BrowserWorkerCommand()._fail_interrupted_runs(stale_after=180)
 
         self.assertEqual(recovered_count, 1)
         interrupted.refresh_from_db()
+        active.refresh_from_db()
         queued.refresh_from_db()
         self.assertEqual(interrupted.status, ExecutionRun.Status.FAILED)
         self.assertIsNotNone(interrupted.finished_at)
         self.assertIn("manually retrying", interrupted.error_message)
+        self.assertEqual(active.status, ExecutionRun.Status.RUNNING)
         self.assertEqual(queued.status, ExecutionRun.Status.QUEUED)
