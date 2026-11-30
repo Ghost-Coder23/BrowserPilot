@@ -1,6 +1,7 @@
 import unittest
 
 from engine.security import TargetBlocked, validate_request_target
+from engine.executor import _redact_text, _safe_url
 
 
 class TargetSecurityTests(unittest.TestCase):
@@ -19,6 +20,21 @@ class TargetSecurityTests(unittest.TestCase):
     def test_rejects_non_http_schemes(self):
         with self.assertRaises(TargetBlocked):
             validate_request_target("file:///etc/passwd", {"erp.example.com"})
+
+
+class EvidencePrivacyTests(unittest.TestCase):
+    def test_known_credentials_are_redacted_from_error_text(self):
+        message = "Expected value private-password but got private-password"
+        self.assertEqual(
+            _redact_text(message, {"password": "private-password"}),
+            "Expected value [REDACTED] but got [REDACTED]",
+        )
+
+    def test_evidence_url_drops_query_and_fragment(self):
+        self.assertEqual(
+            _safe_url("https://erp.example.com/web?access_token=private#record"),
+            "https://erp.example.com/web",
+        )
 
 
 if __name__ == "__main__":
