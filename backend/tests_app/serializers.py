@@ -102,13 +102,18 @@ class TestSuiteSerializer(serializers.ModelSerializer):
                 test_case__project=project,
             ).exclude(test_case__status=TestCase.Status.ARCHIVED)
         )
-        found = {version.id for version in versions}
-        missing = [str(version_id) for version_id in version_ids if version_id not in found]
+        versions_by_id = {version.id: version for version in versions}
+        missing = [str(version_id) for version_id in version_ids if version_id not in versions_by_id]
         if missing:
             raise serializers.ValidationError(
                 "Every selected version must belong to this project and must not be archived."
             )
-        return versions
+
+        # QuerySet iteration follows TestVersion.Meta.ordering (newest first),
+        # which is not necessarily the order supplied by the suite editor.
+        # Rebuild the list from the submitted IDs so create/update preserve the
+        # user's explicit execution order.
+        return [versions_by_id[version_id] for version_id in version_ids]
 
     @transaction.atomic
     def create(self, validated_data):
