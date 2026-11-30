@@ -123,7 +123,7 @@ Keep API keys out of source code, screenshots, issue reports, and commits. Never
 BrowserPilot is being developed with explicit execution boundaries:
 
 - Workspace membership and role checks protect project operations and evidence.
-- Browser navigation and subresource requests are checked against project-approved hosts.
+- Browser navigation and subresource requests are checked against project-approved hosts; DNS answers are rejected if any address is not globally routable.
 - Credentials are stored in an environment-scoped encrypted vault and decrypted transiently by the backend/worker.
 - The AI provider receives sanitized page summaries and secret alias names, not saved credential values.
 - Routine validated workflows can run under the configured trusted policy; high-impact actions such as payments, deletion, cancellation, and external messaging remain restricted.
