@@ -717,6 +717,90 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
   </div>;
 }
 
+
+type HistoryRun = {
+  id: string; status: "queued" | "running" | "passed" | "failed" | "cancelled";
+  test_title: string; version_number: number; project_name: string;
+  environment_name: string | null; created_at: string; started_at: string | null;
+  finished_at: string | null; error_message: string;
+  result: { duration_ms?: number; steps?: Array<{step_id:string;action:string;status:string;duration_ms?:number;error?:string;artifact?:string;failure_screenshot?:string}>; artifact_names?: string[] };
+};
+type HistoryProject = {id:string;name:string};
+
+function ExecutionHistoryScreen({workspaceId}:{workspaceId:string}) {
+  const [runs,setRuns]=useState<HistoryRun[]>([]);
+  const [projects,setProjects]=useState<HistoryProject[]>([]);
+  const [filter,setFilter]=useState("all");
+  const [projectFilter,setProjectFilter]=useState("all");
+  const [selected,setSelected]=useState<HistoryRun|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [refreshing,setRefreshing]=useState(false);
+
+  const load=async (quiet=false)=>{
+    if(!workspaceId)return;
+    if(quiet)setRefreshing(true);else setLoading(true);
+    try{
+      const projectResponse=await fetch(`/api/backend/workspaces/${workspaceId}/projects/`);
+      const projectData=await projectResponse.json();
+      if(!projectResponse.ok)throw new Error(projectData.detail||"Could not load projects.");
+      const projectItems:HistoryProject[]=Array.isArray(projectData)?projectData:(projectData.results||[]);
+      setProjects(projectItems);
+      const responses=await Promise.all(projectItems.map(async project=>{
+        const response=await fetch(`/api/backend/workspaces/${workspaceId}/projects/${project.id}/runs/`);
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.detail||`Could not load executions for ${project.name}.`);
+        const items=Array.isArray(data)?data:(data.results||[]);
+        return items.map((run:HistoryRun)=>({...run,project_name:run.project_name||project.name}));
+      }));
+      const combined=responses.flat().sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
+      setRuns(combined);
+      setSelected(current=>current?combined.find(run=>run.id===current.id)||null:null);
+      setError("");
+    }catch(err){setError(err instanceof Error?err.message:"Could not load execution history.");}
+    finally{setLoading(false);setRefreshing(false);}
+  };
+  useEffect(()=>{void load();},[workspaceId]);
+  useEffect(()=>{
+    if(!runs.some(run=>run.status==="queued"||run.status==="running"))return;
+    const timer=window.setInterval(()=>void load(true),4000);
+    return()=>window.clearInterval(timer);
+  },[workspaceId,runs]);
+
+  const visible=runs.filter(run=>(filter==="all"||run.status===filter)&&(projectFilter==="all"||projects.find(project=>project.name===run.project_name)?.id===projectFilter));
+  const duration=(ms?:number)=>ms==null?"—":ms<1000?`${ms} ms`:`${(ms/1000).toFixed(1)} s`;
+  const artifactUrl=(run:HistoryRun,name:string)=>`/api/backend/workspaces/${workspaceId}/projects/${projects.find(project=>project.name===run.project_name)?.id}/runs/${run.id}/artifacts/${encodeURIComponent(name)}/`;
+  const statusClass=(status:string)=>status==="passed"?"bg-emerald-400/10 text-emerald-300":status==="failed"?"bg-rose-400/10 text-rose-300":status==="running"?"bg-sky-400/10 text-sky-300":status==="queued"?"bg-amber-400/10 text-amber-300":"bg-slate-400/10 text-slate-300";
+
+  return <div className="space-y-6">
+    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><Activity size={13}/> Operations / history</div><h1 className="text-3xl font-semibold tracking-tight text-gradient">Executions</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Review real browser runs, inspect step outcomes and open captured evidence.</p></div>
+      <button onClick={()=>void load(true)} disabled={refreshing} className="rounded-lg border border-white/10 px-4 py-2.5 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-50">{refreshing?"Refreshing…":"Refresh history"}</button>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-4">
+      {([["Total",runs.length],["Passed",runs.filter(r=>r.status==="passed").length],["Failed",runs.filter(r=>r.status==="failed").length],["In progress",runs.filter(r=>r.status==="queued"||r.status==="running").length]] as [string,number][]).map(([label,value])=><div key={label} className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className="mt-2 text-2xl font-semibold tabular-nums">{value}</div></div>)}
+    </div>
+    {error&&<div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-xs text-rose-300">{error}</div>}
+    <div className="panel overflow-hidden rounded-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] p-4">
+        <div className="text-sm font-semibold">Run history <span className="ml-2 text-[10px] font-normal text-slate-500">{visible.length} results</span></div>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Filter by status" value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2 text-xs text-slate-200"><option value="all">All statuses</option>{["queued","running","passed","failed","cancelled"].map(s=><option key={s} value={s}>{s}</option>)}</select>
+          <select aria-label="Filter by project" value={projectFilter} onChange={e=>setProjectFilter(e.target.value)} className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2 text-xs text-slate-200"><option value="all">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </div>
+      </div>
+      {loading?<div className="p-12 text-center text-xs text-slate-500">Loading execution history…</div>:visible.length===0?<div className="p-12 text-center"><Activity size={22} className="mx-auto mb-3 text-slate-600"/><div className="text-sm font-semibold">No executions found</div><p className="mt-2 text-xs text-slate-500">Run a published test from the Test library and it will appear here.</p></div>:
+      <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] uppercase tracking-[.15em] text-slate-600"><th className="px-5 py-3">Test</th><th className="px-5 py-3">Project / environment</th><th className="px-5 py-3">Started</th><th className="px-5 py-3">Duration</th><th className="px-5 py-3">Status</th></tr></thead><tbody>{visible.map(run=><tr key={run.id} onClick={()=>setSelected(run)} className={`cursor-pointer border-b border-white/[.045] last:border-0 hover:bg-white/[.03] ${selected?.id===run.id?"bg-indigo-400/[.06]":""}`}><td className="px-5 py-4"><div className="text-xs font-semibold text-slate-200">{run.test_title} <span className="text-slate-500">v{run.version_number}</span></div><div className="mt-1 text-[10px] text-slate-600">{run.id.slice(0,8)}</div></td><td className="px-5 py-4"><div className="text-[11px] text-slate-300">{run.project_name}</div><div className="mt-1 text-[10px] text-slate-600">{run.environment_name||"Default environment"}</div></td><td className="px-5 py-4 text-[10px] text-slate-400">{new Date(run.created_at).toLocaleString()}</td><td className="px-5 py-4 text-[10px] tabular-nums text-slate-400">{duration(run.result?.duration_ms)}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-[9px] capitalize ${statusClass(run.status)}`}>{run.status}</span></td></tr>)}</tbody></table></div>}
+    </div>
+    {selected&&<div className="panel rounded-2xl p-5">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><div className="text-sm font-semibold">{selected.test_title} · v{selected.version_number}</div><div className="mt-1 text-[10px] text-slate-500">{selected.project_name} · {selected.environment_name||"Default environment"}</div></div><button onClick={()=>setSelected(null)} className="rounded-lg border border-white/10 px-3 py-1.5 text-[10px] text-slate-300">Close details</button></div>
+      {selected.error_message&&<div role="alert" className="mb-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.05] p-3 text-xs text-rose-300">{selected.error_message}</div>}
+      <div className="space-y-2">{(selected.result?.steps||[]).map((step,index)=><div key={step.step_id||index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[.06] bg-white/[.02] px-3 py-3"><div><div className="text-xs text-slate-200">{step.step_id} <span className="ml-2 text-[10px] text-slate-500">{step.action}</span></div>{step.error&&<div className="mt-1 text-[10px] text-rose-300">{step.error}</div>}</div><div className="flex items-center gap-3 text-[10px] text-slate-500"><span>{duration(step.duration_ms)}</span><span className={step.status==="passed"?"text-emerald-300":step.status==="failed"?"text-rose-300":"text-slate-400"}>{step.status}</span></div></div>)}</div>
+      {(selected.result?.artifact_names||[]).length>0&&<div className="mt-5 border-t border-white/[.07] pt-4"><div className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Captured evidence</div><div className="flex flex-wrap gap-2">{selected.result.artifact_names?.map(name=><a key={name} href={artifactUrl(selected,name)} target="_blank" rel="noreferrer" className="rounded-lg border border-indigo-300/20 px-3 py-2 text-[10px] text-indigo-200 hover:bg-indigo-300/5">{name}</a>)}</div>{selected.result.artifact_names?.includes("execution.webm")&&<video controls preload="metadata" className="mt-4 max-h-[420px] w-full rounded-xl border border-white/10 bg-black" src={artifactUrl(selected,"execution.webm")}/>}</div>}
+    </div>}
+  </div>;
+}
+
 function Dashboard() {
   const [active, setActive] = useState("Overview");
   const [mode, setMode] = useState<"Developer" | "Business">("Developer");
@@ -907,7 +991,7 @@ function Dashboard() {
             </div>
 
             <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
+</>) : active === "Executions" ? <ExecutionHistoryScreen workspaceId={workspaceId} /> : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
 
           </div>
         </section>
