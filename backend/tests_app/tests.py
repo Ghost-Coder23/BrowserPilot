@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from projects.models import Project
 from workspaces.models import Workspace, WorkspaceMembership
-from .models import TestCase as BrowserTestCase, TestVersion
+from .models import TestCase as BrowserTestCase, TestVersion, TestSuite, TestSuiteItem
 
 User = get_user_model()
 VALID_SPEC = {
@@ -101,3 +101,86 @@ class TestAuthoringApiTests(TestCase):
             "title": "Read only", "draft_spec": VALID_SPEC,
         }, format="json")
         self.assertEqual(response.status_code, 403)
+
+
+
+class TestSuiteApiTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="suite-owner", password="Strong-test-pass-123")
+        self.outsider = User.objects.create_user(username="suite-outsider", password="Strong-test-pass-123")
+        self.viewer = User.objects.create_user(username="suite-viewer", password="Strong-test-pass-123")
+        self.workspace = Workspace.objects.create(name="Suite QA", slug="suite-qa", created_by=self.owner)
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=self.owner, role="owner")
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=self.viewer, role="viewer")
+        self.project = Project.objects.create(
+            workspace=self.workspace, name="Suite ERP",
+            application_url="https://erp.example.com", created_by=self.owner,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.tests_url = f"/api/v1/workspaces/{self.workspace.id}/projects/{self.project.id}/tests/"
+        self.suites_url = f"{self.tests_url}suites/"
+
+    def _published_test(self, title):
+        response = self.client.post(self.tests_url, {
+            "title": title, "draft_spec": VALID_SPEC,
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        published = self.client.post(f"{self.tests_url}{response.data['id']}/publish/")
+        self.assertEqual(published.status_code, 201)
+        return published.data["id"]
+
+    def test_create_suite_with_ordered_published_versions(self):
+        first_id = self._published_test("Login")
+        second_id = self._published_test("Create order")
+        response = self.client.post(self.suites_url, {
+            "title": "Smoke test",
+            "description": "Critical happy paths",
+            "test_version_ids": [second_id, first_id],
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual([item["test_version_id"] for item in response.data["items"]], [second_id, first_id])
+        self.assertEqual([item["position"] for item in response.data["items"]], [1, 2])
+        self.assertEqual(TestSuiteItem.objects.filter(suite_id=response.data["id"]).count(), 2)
+
+    def test_suite_rejects_version_from_another_project(self):
+        foreign_workspace = Workspace.objects.create(name="Foreign", slug="foreign-suite", created_by=self.owner)
+        foreign_project = Project.objects.create(
+            workspace=foreign_workspace, name="Foreign ERP",
+            application_url="https://foreign.example.com", created_by=self.owner,
+        )
+        foreign_test = BrowserTestCase.objects.create(
+            workspace=foreign_workspace, project=foreign_project, title="Foreign test",
+            draft_spec=VALID_SPEC, created_by=self.owner,
+        )
+        foreign_version = TestVersion.objects.create(
+            test_case=foreign_test, number=1, title=foreign_test.title,
+            description="", spec=VALID_SPEC, published_by=self.owner,
+        )
+        response = self.client.post(self.suites_url, {
+            "title": "Invalid suite", "test_version_ids": [str(foreign_version.id)],
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(TestSuite.objects.filter(project=self.project, title="Invalid suite").exists())
+
+    def test_suite_update_replaces_order_atomically(self):
+        first_id = self._published_test("First")
+        second_id = self._published_test("Second")
+        created = self.client.post(self.suites_url, {
+            "title": "Regression", "test_version_ids": [first_id, second_id],
+        }, format="json")
+        self.assertEqual(created.status_code, 201)
+        updated = self.client.patch(f"{self.suites_url}{created.data['id']}/", {
+            "test_version_ids": [second_id],
+        }, format="json")
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual([item["test_version_id"] for item in updated.data["items"]], [second_id])
+        self.assertEqual(TestSuiteItem.objects.filter(suite_id=created.data["id"]).count(), 1)
+
+    def test_viewer_cannot_create_suite_and_non_member_cannot_list(self):
+        self.client.force_authenticate(self.viewer)
+        denied = self.client.post(self.suites_url, {"title": "Read only"}, format="json")
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.outsider)
+        hidden = self.client.get(self.suites_url)
+        self.assertEqual(hidden.status_code, 403)
