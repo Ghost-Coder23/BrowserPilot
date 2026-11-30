@@ -32,7 +32,7 @@ class EvidencePrivacyTests(unittest.TestCase):
 
     def test_evidence_url_drops_query_and_fragment(self):
         self.assertEqual(
-            _safe_url("https://erp.example.com/web?access_token=private#record"),
+            _safe_url("https://user:private@erp.example.com/web?access_token=private#record"),
             "https://erp.example.com/web",
         )
 
