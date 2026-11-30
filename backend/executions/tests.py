@@ -186,3 +186,21 @@ class BrowserWorkerRecoveryTests(TestCase):
         self.assertIn("manually retrying", interrupted.error_message)
         self.assertEqual(active.status, ExecutionRun.Status.RUNNING)
         self.assertEqual(queued.status, ExecutionRun.Status.QUEUED)
+
+    def test_claimed_run_starts_with_a_worker_heartbeat(self):
+        queued = ExecutionRun.objects.create(
+            workspace=self.workspace,
+            project=self.project,
+            test_case=self.test_case,
+            test_version=self.version,
+            requested_by=self.owner,
+            status=ExecutionRun.Status.QUEUED,
+        )
+
+        claimed_id = BrowserWorkerCommand()._claim_next()
+
+        self.assertEqual(claimed_id, queued.id)
+        queued.refresh_from_db()
+        self.assertEqual(queued.status, ExecutionRun.Status.RUNNING)
+        self.assertIsNotNone(queued.started_at)
+        self.assertIsNotNone(queued.heartbeat_at)
