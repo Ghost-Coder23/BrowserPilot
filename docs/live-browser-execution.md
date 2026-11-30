@@ -39,6 +39,6 @@ These checks are not a network sandbox. DNS can change between validation and Ch
 
 - Login automation supports recognizable username/password forms only. MFA, CAPTCHA, SSO, persistent browser profiles and session enrollment are not supported.
 - Local/private applications require the future customer-side local agent.
-- Live browser streaming/WebSockets, cancellation, distributed workers, retry scheduling, worker heartbeats and richer AI task history remain future work.
+- Live browser streaming/WebSockets, cancellation, distributed workers, automatic retry scheduling and richer AI task history remain future work. The single worker now records heartbeats and recovers stale runs, but does not yet support multi-worker lease ownership.
 - Some dashboard sections still use illustrative prototype data.
 - No real Odoo end-to-end workflow or clean VPS deployment has been verified yet.
