@@ -101,3 +101,39 @@ class ArchiveTestView(WorkspaceTestMixin, APIView):
         test_case.status = TestCase.Status.ARCHIVED
         test_case.save(update_fields=["status", "updated_at"])
         return Response(TestCaseSerializer(test_case).data, status=status.HTTP_200_OK)
+
+
+class TestSuiteListCreateView(WorkspaceTestMixin, generics.ListCreateAPIView):
+    from .models import TestSuite
+    from .serializers import TestSuiteSerializer
+    serializer_class = TestSuiteSerializer
+
+    def get_queryset(self):
+        from .models import TestSuite
+        return TestSuite.objects.filter(
+            workspace=self.get_workspace(), project=self.get_project()
+        ).select_related("project", "created_by").prefetch_related(
+            "items__test_version__test_case"
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(
+            workspace=self.get_workspace(),
+            project=self.get_project(),
+            created_by=self.request.user,
+        )
+
+
+class TestSuiteDetailView(WorkspaceTestMixin, generics.RetrieveUpdateDestroyAPIView):
+    from .models import TestSuite
+    from .serializers import TestSuiteSerializer
+    serializer_class = TestSuiteSerializer
+    lookup_url_kwarg = "suite_id"
+
+    def get_queryset(self):
+        from .models import TestSuite
+        return TestSuite.objects.filter(
+            workspace=self.get_workspace(), project=self.get_project()
+        ).select_related("project", "created_by").prefetch_related(
+            "items__test_version__test_case"
+        )
