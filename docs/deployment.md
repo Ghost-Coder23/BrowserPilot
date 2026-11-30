@@ -103,4 +103,4 @@ PostgreSQL, browser evidence and static assets are stored in named Docker volume
 
 ## Current MVP limitations
 
-The dashboard includes prototype/demo data in some areas. One-time tasks currently reuse immutable TestCase/TestVersion records. The worker polls the database and runs one task at a time; there is no distributed queue, worker heartbeat, cancellation, live WebSocket stream, retry scheduler, local agent, MFA/SSO support or self-service registration/password reset. These are follow-up milestones, not features to assume are production-ready.
+The dashboard includes prototype/demo data in some areas. One-time tasks currently reuse immutable TestCase/TestVersion records. The worker polls the database and runs one task at a time; the worker now records periodic heartbeats and recovers runs only after their heartbeat expires; distributed scheduling, cancellation, live WebSocket streaming, retry scheduling, a local agent, MFA/SSO support and self-service registration/password reset are not available yet. These are follow-up milestones, not features to assume are production-ready.
