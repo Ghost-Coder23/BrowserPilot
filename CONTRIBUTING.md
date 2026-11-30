@@ -11,21 +11,21 @@ Thank you for considering a contribution. BrowserPilot is an open-source project
 
 ## Development branch
 
-The active integration branch is `develop`. The `main` branch is reserved for reviewed releases.
+The active development branch is `main`. The maintainer works directly on `main`; external contributors should work in their own forks and submit focused pull requests back to `main`.
 
 1. Fork the repository.
 2. Clone your fork.
-3. Create a focused branch from `develop`.
+3. Create a focused feature or fix branch in your fork from `main`.
 4. Make your changes and add or update tests.
 5. Run the relevant checks described in the backend, frontend, or engine documentation.
-6. Push your branch and open a pull request targeting `develop`.
+6. Push your branch to your fork and open a pull request targeting the upstream `main` branch.
 
 Example:
 
 ```bash
 git clone https://github.com/YOUR-USERNAME/BrowserPilot.git
 cd BrowserPilot
-git checkout develop
+git checkout main
 git checkout -b feat/short-description
 ```
 
