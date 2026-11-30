@@ -9,15 +9,22 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml"><img alt="Backend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml/badge.svg?branch=develop"></a>
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml"><img alt="Frontend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml/badge.svg?branch=develop"></a>
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml"><img alt="Container CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml/badge.svg?branch=develop"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml"><img alt="Backend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/backend-ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml"><img alt="Frontend CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/frontend-ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml"><img alt="Container CI" src="https://github.com/Ghost-Coder23/BrowserPilot/actions/workflows/container-ci.yml/badge.svg?branch=main"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/issues">Report a bug</a> ·
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/discussions">Discuss an idea</a> ·
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/fork">Fork the project</a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Ghost-Coder23/BrowserPilot?style=social"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Ghost-Coder23/BrowserPilot?style=social"></a>
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/watchers"><img alt="GitHub watchers" src="https://img.shields.io/github/watchers/Ghost-Coder23/BrowserPilot?style=social"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/stargazers">Star the project</a> ·
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/fork">Fork and experiment</a> ·
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/subscription">Watch updates</a> ·
+  <a href="https://github.com/Ghost-Coder23/BrowserPilot/issues/new/choose">Contribute or report a bug</a>
 </p>
 
 BrowserPilot is an AI-assisted browser testing project from **BC Labs**. It is being built to help developers and teams describe a web workflow in ordinary language, turn that intent into a validated test, execute it in a real Chromium browser, and inspect what happened.
@@ -41,9 +48,9 @@ BrowserPilot is designed to bring those pieces together:
 
 ## What it looks like
 
-> Product screenshots and a short end-to-end demo will be added here as the interface and onboarding flow are finalized.
+> **Demo and screenshots coming next:** we are preparing a verified end-to-end walkthrough. We will publish real product captures here rather than mockups.
 
-If you are interested in trying the project or helping shape the developer experience, please open a GitHub Discussion.
+Want to help shape BrowserPilot? Browse the [open issues](https://github.com/Ghost-Coder23/BrowserPilot/issues) or start with [Contributing](CONTRIBUTING.md).
 
 ## Key capabilities
 
@@ -165,7 +172,7 @@ The near-term priorities are:
 4. Add polished demo workflows, screenshots, and contributor documentation.
 5. Prepare a small, controlled pilot before expanding deployment and scaling features.
 
-Ideas and feedback are welcome. Please use [GitHub Discussions](https://github.com/Ghost-Coder23/BrowserPilot/discussions) for proposals and [Issues](https://github.com/Ghost-Coder23/BrowserPilot/issues) for reproducible bugs.
+Ideas, feedback, and reproducible bug reports are welcome in [GitHub Issues](https://github.com/Ghost-Coder23/BrowserPilot/issues).
 
 ## Contributing
 
@@ -186,19 +193,19 @@ Before opening a pull request:
 3. Keep changes focused and include tests where practical.
 4. Never include real credentials, personal data, customer URLs, or unredacted execution evidence.
 
-Implementation work currently happens on develop. The main branch is reserved for reviewed releases. Please target develop unless a maintainer requests otherwise.
+The repository's active development branch is `main`. Contributors should create focused branches in their own forks and open pull requests targeting `main`. The maintainer develops directly on `main`.
 
 ## Support the project
 
 If BrowserPilot looks useful:
 
-- **Star** the repository to help other developers discover it.
+- **Star** the repository to bookmark it and help others discover it.
 - **Fork** it and experiment with your own workflows.
 - **Open an issue** when you find a reproducible bug.
-- **Join a discussion** to suggest features or share how you would use it.
+- **Watch the repository** to follow releases and development activity.
 - **Contribute** documentation, tests, fixes, or examples.
 
-Every thoughtful issue, contribution, and star helps the project grow.
+If you want to support the project, the most useful first steps are to star it, watch releases, try the setup, and share a concrete issue or improvement. Please only fork when you intend to explore, customize, or contribute.
 
 ## License
 
