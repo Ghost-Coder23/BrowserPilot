@@ -718,6 +718,106 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
 }
 
 
+
+type SuiteTest = { id:string; title:string; status:string; current_version_id:string|null; current_version_number:number|null };
+type SuiteItem = { id:string; position:number; test_version_id:string; test_title:string; test_case_id:string; version_number:number };
+type SuiteRecord = { id:string; title:string; description:string; project_name:string; items:SuiteItem[]; created_at:string; updated_at:string };
+
+function TestSuitesScreen({workspaceId}:{workspaceId:string}) {
+  const [projects,setProjects]=useState<AuthoringProject[]>([]);
+  const [projectId,setProjectId]=useState("");
+  const [tests,setTests]=useState<SuiteTest[]>([]);
+  const [suites,setSuites]=useState<SuiteRecord[]>([]);
+  const [selected,setSelected]=useState<SuiteRecord|null>(null);
+  const [title,setTitle]=useState("");
+  const [description,setDescription]=useState("");
+  const [selectedVersions,setSelectedVersions]=useState<string[]>([]);
+  const [creating,setCreating]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+
+  useEffect(()=>{
+    let cancelled=false;
+    fetch(`/api/backend/workspaces/${workspaceId}/projects/`)
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not load projects.");return Array.isArray(data)?data:(data.results||[]);})
+      .then(items=>{if(!cancelled){const mapped=items.map((item:any)=>({id:item.id,name:item.name}));setProjects(mapped);setProjectId(current=>current&&mapped.some((p:AuthoringProject)=>p.id===current)?current:(mapped[0]?.id||""));}})
+      .catch(err=>{if(!cancelled)setError(err.message||"Could not load projects.");})
+      .finally(()=>{if(!cancelled)setLoading(false);});
+    return()=>{cancelled=true;};
+  },[workspaceId]);
+
+  const loadProjectData=async(id:string)=>{
+    if(!id){setTests([]);setSuites([]);setSelected(null);return;}
+    const [testResponse,suiteResponse]=await Promise.all([
+      fetch(`/api/backend/workspaces/${workspaceId}/projects/${id}/tests/`),
+      fetch(`/api/backend/workspaces/${workspaceId}/projects/${id}/tests/suites/`)
+    ]);
+    const testData=await testResponse.json();const suiteData=await suiteResponse.json();
+    if(!testResponse.ok)throw new Error(testData.detail||"Could not load test library.");
+    if(!suiteResponse.ok)throw new Error(suiteData.detail||"Could not load test suites.");
+    setTests(Array.isArray(testData)?testData:(testData.results||[]));
+    const suiteItems=Array.isArray(suiteData)?suiteData:(suiteData.results||[]);
+    setSuites(suiteItems);
+    setSelected(current=>current?suiteItems.find((item:SuiteRecord)=>item.id===current.id)||null:null);
+  };
+  useEffect(()=>{let cancelled=false;setError("");void loadProjectData(projectId).catch(err=>{if(!cancelled)setError(err.message||"Could not load suite data.");});return()=>{cancelled=true;};},[workspaceId,projectId]);
+
+  const startNew=()=>{setSelected(null);setCreating(true);setTitle("");setDescription("");setSelectedVersions([]);setError("");setNotice("");};
+  const openSuite=(suite:SuiteRecord)=>{setSelected(suite);setCreating(false);setTitle(suite.title);setDescription(suite.description||"");setSelectedVersions(suite.items.map(item=>item.test_version_id));setError("");setNotice("");};
+  const toggleVersion=(id:string)=>setSelectedVersions(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
+  const saveSuite=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();if(!projectId)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      const response=await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/suites/${selected&&!creating?selected.id+"/":""}`,{
+        method:selected&&!creating?"PATCH":"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({title:title.trim(),description:description.trim(),test_version_ids:selectedVersions})
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(typeof data==="object"?JSON.stringify(data):"Could not save suite.");
+      await loadProjectData(projectId);
+      setSelected(data);setCreating(false);setNotice("Suite saved. Its test versions and execution order are now fixed.");
+    }catch(err){setError(err instanceof Error?err.message:"Could not save suite.");}
+    finally{setSaving(false);}
+  };
+  const deleteSuite=async()=>{
+    if(!selected||!window.confirm("Delete this suite? Its test cases and published versions will not be deleted."))return;
+    setSaving(true);setError("");setNotice("");
+    try{const response=await fetch(`/api/backend/workspaces/${workspaceId}/projects/${projectId}/tests/suites/${selected.id}/`,{method:"DELETE"});if(!response.ok){const data=await response.json();throw new Error(data.detail||"Could not delete suite.");}setSelected(null);setCreating(false);setNotice("Suite deleted.");await loadProjectData(projectId);}
+    catch(err){setError(err instanceof Error?err.message:"Could not delete suite.");}finally{setSaving(false);}
+  };
+
+  const publishedTests=tests.filter(test=>test.current_version_id&&test.status!=="archived");
+  return <div className="space-y-6">
+    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+      <div><div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><Boxes size={13}/> Workspace / test orchestration</div><h1 className="text-3xl font-semibold tracking-tight text-gradient">Test suites</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">Group published test versions into repeatable collections. The selected versions and their order stay stable when drafts change.</p></div>
+      <div className="flex flex-wrap gap-2"><select aria-label="Project" value={projectId} onChange={event=>{setProjectId(event.target.value);setSelected(null);setCreating(false);}} className="rounded-lg border border-white/10 bg-[#0b1220] px-3 py-2.5 text-xs text-slate-200">{projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select><button disabled={!projectId} onClick={startNew} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40"><Plus size={14}/> New suite</button></div>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-3"><div className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">Suites</div><div className="mt-2 text-2xl font-semibold">{suites.length}</div></div><div className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">Published tests available</div><div className="mt-2 text-2xl font-semibold">{publishedTests.length}</div></div><div className="panel rounded-xl p-4"><div className="text-[10px] uppercase tracking-wider text-slate-500">Tests in selected suite</div><div className="mt-2 text-2xl font-semibold">{selected?.items.length??selectedVersions.length}</div></div></div>
+    {error&&<div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-3 text-xs text-rose-300">{error}</div>}
+    {notice&&<div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs text-emerald-300">{notice}</div>}
+    {loading?<div className="panel rounded-2xl p-10 text-center text-sm text-slate-500">Loading projects…</div>:!projects.length?<div className="panel rounded-2xl p-10 text-center text-sm text-slate-500">Create a project before creating test suites.</div>:<div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
+      <div className="panel overflow-hidden rounded-2xl"><div className="border-b border-white/[0.07] px-5 py-4"><div className="text-sm font-semibold">Your suites</div><div className="mt-1 text-[10px] text-slate-500">{suites.length} in this project</div></div>
+        {suites.length===0?<div className="px-5 py-12 text-center text-xs text-slate-500">No suites yet. Group published tests to create your first regression collection.</div>:suites.map(suite=><button key={suite.id} onClick={()=>openSuite(suite)} className={`block w-full border-b border-white/[0.05] px-5 py-4 text-left transition hover:bg-white/[0.035] ${selected?.id===suite.id?"bg-indigo-400/[0.08]":""}`}><div className="text-xs font-semibold text-slate-200">{suite.title}</div><div className="mt-1 line-clamp-2 text-[10px] text-slate-500">{suite.description||"No description"}</div><div className="mt-3 text-[9px] text-slate-600">{suite.items.length} tests · Updated {new Date(suite.updated_at).toLocaleDateString()}</div></button>)}
+      </div>
+      <div className="panel rounded-2xl p-5 md:p-6">
+        {!creating&&!selected?<div className="flex min-h-[340px] flex-col items-center justify-center text-center"><div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-400/10 text-indigo-300"><Boxes size={21}/></div><div className="text-sm font-semibold">Build a repeatable test collection</div><p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-500">Select a suite to review its ordered versions, or create a suite from tests that have been published in this project.</p></div>:<form onSubmit={saveSuite} className="space-y-5">
+          <div className="flex items-center justify-between gap-3"><div><div className="text-sm font-semibold">{creating?"Create test suite":"Edit test suite"}</div><div className="mt-1 text-[10px] text-slate-500">Select published versions in the order you want them listed.</div></div>{selected&&!creating&&<button type="button" disabled={saving} onClick={()=>void deleteSuite()} className="rounded-lg border border-rose-300/20 px-3 py-2 text-[10px] text-rose-300 hover:bg-rose-300/5">Delete suite</button>}</div>
+          <label className="block"><span className="mb-2 block text-[10px] font-medium text-slate-400">Suite name</span><input required maxLength={180} value={title} onChange={event=>setTitle(event.target.value)} placeholder="e.g. Odoo sales regression" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/></label>
+          <label className="block"><span className="mb-2 block text-[10px] font-medium text-slate-400">Description</span><textarea rows={2} maxLength={1000} value={description} onChange={event=>setDescription(event.target.value)} placeholder="What should this collection validate?" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-200 outline-none focus:border-indigo-400/50"/></label>
+          <div><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-medium text-slate-400">Published test versions</span><span className="text-[9px] text-slate-600">{selectedVersions.length} selected</span></div>
+            {publishedTests.length===0?<div className="rounded-lg border border-dashed border-white/10 p-5 text-center text-[11px] text-slate-500">Publish at least one test in the Test library before adding it to a suite.</div>:<div className="max-h-[300px] space-y-2 overflow-y-auto">{publishedTests.map(test=><label key={test.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 hover:bg-white/[0.04]"><input type="checkbox" checked={!!test.current_version_id&&selectedVersions.includes(test.current_version_id)} onChange={()=>test.current_version_id&&toggleVersion(test.current_version_id)} className="h-4 w-4 accent-indigo-400"/><span className="min-w-0 flex-1"><span className="block truncate text-xs text-slate-200">{test.title}</span><span className="mt-1 block text-[9px] text-slate-500">Published v{test.current_version_number}</span></span>{selectedVersions.includes(test.current_version_id||"")&&<span className="text-[9px] text-indigo-300">#{selectedVersions.indexOf(test.current_version_id||"")+1}</span>}</label>)}</div>}
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 border-t border-white/[0.07] pt-4"><button type="button" onClick={()=>{setCreating(false);setSelected(null);setError("");}} className="rounded-lg border border-white/10 px-4 py-2.5 text-[11px] text-slate-300">Cancel</button><button disabled={saving||!title.trim()} className="rounded-lg bg-indigo-400 px-4 py-2.5 text-[11px] font-semibold text-slate-950 disabled:opacity-50">{saving?"Saving…":creating?"Create suite":"Save changes"}</button></div>
+        </form>}
+        {selected&&!creating&&<div className="mt-5 border-t border-white/[0.07] pt-4"><div className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Saved execution order</div><ol className="space-y-2">{selected.items.map(item=><li key={item.id} className="flex items-center gap-3 rounded-lg bg-white/[0.025] px-3 py-2.5"><span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-400/10 text-[10px] text-indigo-200">{item.position}</span><span className="min-w-0 flex-1 truncate text-xs text-slate-200">{item.test_title}</span><span className="text-[9px] text-slate-500">v{item.version_number}</span></li>)}</ol><p className="mt-3 text-[10px] leading-relaxed text-slate-600">Suite creation and editing are available now. Sequential suite execution will be added as a separate feature so a suite cannot appear runnable before the worker supports it.</p></div>}
+      </div>
+    </div>}
+  </div>;
+}
+
 type HistoryRun = {
   id: string; status: "queued" | "running" | "passed" | "failed" | "cancelled";
   test_title: string; version_number: number; project_name: string;
@@ -991,7 +1091,7 @@ function Dashboard() {
             </div>
 
             <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : active === "Executions" ? <ExecutionHistoryScreen workspaceId={workspaceId} /> : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
+</>) : active === "Executions" ? <ExecutionHistoryScreen workspaceId={workspaceId} /> : active === "Test suites" ? <TestSuitesScreen workspaceId={workspaceId} /> : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
 
           </div>
         </section>
