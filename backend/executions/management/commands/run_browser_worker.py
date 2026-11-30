@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from engine.executor import execute_test
@@ -54,7 +55,7 @@ class Command(BaseCommand):
         interrupted = ExecutionRun.objects.filter(
             status=ExecutionRun.Status.RUNNING,
         ).filter(
-            models_q_stale(cutoff)
+            stale_heartbeat_filter(cutoff)
         )
         count = interrupted.count()
         if count:
@@ -165,9 +166,6 @@ class Command(BaseCommand):
                 close_old_connections()
 
 
-from django.db.models import Q
-
-
-def models_q_stale(cutoff):
+def stale_heartbeat_filter(cutoff):
     # Legacy running rows without a heartbeat fall back to their start timestamp.
     return Q(heartbeat_at__lt=cutoff) | Q(heartbeat_at__isnull=True, started_at__lt=cutoff)
