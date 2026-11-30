@@ -1,6 +1,7 @@
 import re
 import threading
 import time
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -49,7 +50,7 @@ class Command(BaseCommand):
 
     def _fail_interrupted_runs(self, stale_after=180):
         """Recover only runs whose worker heartbeat has expired."""
-        cutoff = timezone.now() - timezone.timedelta(seconds=max(30, stale_after))
+        cutoff = timezone.now() - timedelta(seconds=max(30, stale_after))
         interrupted = ExecutionRun.objects.filter(
             status=ExecutionRun.Status.RUNNING,
         ).filter(
