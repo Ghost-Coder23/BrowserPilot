@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a reproducible problem in BrowserPilot
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first. Never include API keys, passwords, cookies, customer data, or private URLs.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+      placeholder: Describe the problem...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest safe set of steps that reproduces the issue.
+      placeholder: |
+        1. Open...
+        2. Select...
+        3. Run...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Dashboard / frontend
+        - Backend API
+        - Browser worker / Playwright
+        - AI planning / OpenRouter
+        - Authentication / permissions
+        - Installation / deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BrowserPilot commit or version
+      placeholder: Commit SHA, release tag, or develop
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser, Docker version, and deployment type. Do not include private hostnames.
+      placeholder: Windows 11, Docker Desktop ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or screenshots
+      description: Remove secrets, cookies, personal data, and customer information before posting.
