@@ -6,6 +6,7 @@ from projects.models import Project, AllowedDomain
 from workspaces.models import Workspace, WorkspaceMembership
 from tests_app.models import TestCase as BrowserTestCase, TestVersion
 from .models import ExecutionRun
+from executions.management.commands.run_browser_worker import Command as BrowserWorkerCommand
 
 User = get_user_model()
 SPEC = {"schema_version": 1, "steps": [{"id": "one", "action": "navigate", "url": "https://erp.example.com"}]}
@@ -110,3 +111,33 @@ class ExecutionApiTests(TestCase):
         wrong_url = f"/api/v1/workspaces/{self.workspace.id}/projects/{other_project.id}/runs/"
         wrong = self.client.post(wrong_url, {"test_version": str(self.version.id)}, format="json")
         self.assertEqual(wrong.status_code, 404)
+
+
+class BrowserWorkerRecoveryTests(ExecutionApiTests):
+    def test_worker_restart_fails_interrupted_runs_but_preserves_queued_runs(self):
+        interrupted = ExecutionRun.objects.create(
+            workspace=self.workspace,
+            project=self.project,
+            test_case=self.test_case,
+            test_version=self.version,
+            requested_by=self.owner,
+            status=ExecutionRun.Status.RUNNING,
+        )
+        queued = ExecutionRun.objects.create(
+            workspace=self.workspace,
+            project=self.project,
+            test_case=self.test_case,
+            test_version=self.version,
+            requested_by=self.owner,
+            status=ExecutionRun.Status.QUEUED,
+        )
+
+        recovered_count = BrowserWorkerCommand()._fail_interrupted_runs()
+
+        self.assertEqual(recovered_count, 1)
+        interrupted.refresh_from_db()
+        queued.refresh_from_db()
+        self.assertEqual(interrupted.status, ExecutionRun.Status.FAILED)
+        self.assertIsNotNone(interrupted.finished_at)
+        self.assertIn("manually retrying", interrupted.error_message)
+        self.assertEqual(queued.status, ExecutionRun.Status.QUEUED)
