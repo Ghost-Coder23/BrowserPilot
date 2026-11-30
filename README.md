@@ -17,7 +17,6 @@
 <p align="center">
   <a href="https://github.com/Ghost-Coder23/BrowserPilot/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Ghost-Coder23/BrowserPilot?style=social"></a>
   <a href="https://github.com/Ghost-Coder23/BrowserPilot/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Ghost-Coder23/BrowserPilot?style=social"></a>
-  <a href="https://github.com/Ghost-Coder23/BrowserPilot/watchers"><img alt="GitHub watchers" src="https://img.shields.io/github/watchers/Ghost-Coder23/BrowserPilot?style=social"></a>
 </p>
 
 <p align="center">
@@ -189,7 +188,7 @@ A good first contribution could be:
 Before opening a pull request:
 
 1. Search existing issues and pull requests to avoid duplicate work.
-2. Open an issue or discussion for significant changes.
+2. Open an issue for significant changes.
 3. Keep changes focused and include tests where practical.
 4. Never include real credentials, personal data, customer URLs, or unredacted execution evidence.
 
