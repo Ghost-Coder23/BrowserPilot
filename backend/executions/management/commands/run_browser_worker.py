@@ -23,6 +23,7 @@ class Command(BaseCommand):
         parser.add_argument("--headed", action="store_true", help="Show the Chromium window (local debugging only).")
 
     def handle(self, *args, **options):
+        self._fail_interrupted_runs()
         self.stdout.write(self.style.SUCCESS("BrowserPilot worker started."))
         while True:
             run_id = self._claim_next()
@@ -33,6 +34,27 @@ class Command(BaseCommand):
                 return
             else:
                 time.sleep(max(0.5, options["poll_interval"]))
+
+    def _fail_interrupted_runs(self):
+        """Fail runs left active by a previous worker process instead of silently stranding them."""
+        interrupted = ExecutionRun.objects.filter(status=ExecutionRun.Status.RUNNING)
+        count = interrupted.count()
+        if count:
+            interrupted.update(
+                status=ExecutionRun.Status.FAILED,
+                error_message=(
+                    "Execution was interrupted because the BrowserPilot worker restarted. "
+                    "The workflow may have partially changed the target application. "
+                    "Review the application before manually retrying this run."
+                ),
+                finished_at=timezone.now(),
+            )
+            self.stderr.write(
+                self.style.WARNING(
+                    f"Marked {count} interrupted run(s) as failed. Review target applications before retrying."
+                )
+            )
+        return count
 
     def _claim_next(self):
         with transaction.atomic():
