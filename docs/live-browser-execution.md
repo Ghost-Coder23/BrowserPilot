@@ -28,6 +28,13 @@ The API and worker both require the Playwright Python package and Chromium. The 
 
 The current Compose setup runs one sequential worker and stores evidence in a shared Docker volume. It is suitable as a small internal pilot baseline, not as a complete multi-tenant hostile-target sandbox. Application-level DNS checks alone cannot eliminate DNS rebinding or replace host-level egress restrictions. Before accepting arbitrary target URLs, block loopback, private, link-local, metadata-service and internal service networks at the host/container network boundary.
 
+
+### Target URL validation coverage
+
+The worker validates each HTTP(S) request against the exact project hostname allowlist, normalizes case/trailing dots and internationalized hostnames, rejects embedded URL credentials and local hostnames, and rejects a hostname if any DNS answer is not globally routable. The checks are exercised by `engine.test_security` in backend CI.
+
+These checks are not a network sandbox. DNS can change between validation and Chromium's connection, and container bridge networks do not automatically enforce destination-IP policy. Before exposing the worker to untrusted users or arbitrary URLs, deploy it behind a host/container egress policy that blocks loopback, RFC1918/private, link-local, multicast, reserved, IPv4-mapped IPv6, cloud metadata, and internal service ranges for both IPv4 and IPv6. Verify the policy from inside the actual worker container, including redirects and subresource requests. Do not treat the Compose `egress` bridge as that policy.
+
 ## Current limitations
 
 - Login automation supports recognizable username/password forms only. MFA, CAPTCHA, SSO, persistent browser profiles and session enrollment are not supported.
