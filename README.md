@@ -154,8 +154,8 @@ Before recommending it for production or inviting external customers, the projec
 
 - A complete clean-install walkthrough on a fresh machine and a full staging-app end-to-end test.
 - A deeper security review of workspace isolation, authentication, secret handling, evidence privacy, and high-impact actions.
-- Host-level network egress controls for browser workers.
-- Stronger worker lease ownership, cancellation, retries, and recovery from hung jobs.
+- Host-level network egress controls for browser workers. Application-level URL/DNS checks have been strengthened, but they do not close DNS rebinding races.
+- Multi-worker lease ownership, cancellation, automatic retries, and recovery from hung jobs beyond the current single-worker heartbeat recovery.
 - Verified backup and restore procedures for PostgreSQL, evidence files, and the vault key.
 - Removal or clear labeling of remaining prototype dashboard data.
 
