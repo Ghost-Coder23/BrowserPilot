@@ -6,7 +6,7 @@ Thank you for considering a contribution. BrowserPilot is an open-source project
 
 - Read the [README](README.md) and relevant documentation in `docs/`.
 - Check existing [issues](https://github.com/Ghost-Coder23/BrowserPilot/issues) and pull requests before starting work.
-- For a significant feature or architectural change, open an issue or discussion first so we can agree on the approach.
+- For a significant feature or architectural change, open an issue first so we can agree on the approach.
 - The project is actively evolving. Ask before investing time in a large change.
 
 ## Development branch
