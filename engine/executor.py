@@ -157,6 +157,9 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                 viewport={"width": 1440, "height": 900},
                 record_video_dir=str(artifacts_dir),
                 record_video_size={"width": 1440, "height": 900},
+                # Service workers can issue requests outside Playwright routing.
+                # Disable them so the context-level network guard sees page traffic.
+                service_workers="block",
             )
             try:
                 recording_started = time.monotonic()
@@ -201,7 +204,9 @@ def execute_test(spec, allowed_hosts, artifacts_dir, start_url=None, secrets=Non
                         security_errors.append(str(exc))
                         route.abort("blockedbyclient")
 
-                page.route("**/*", guard_request)
+                # Context routing covers the initial page, popups, and additional pages
+                # created during a run; page.route() would only guard this one page.
+                context.route("**/*", guard_request)
                 if start_url:
                     validate_request_target(start_url, allowed_hosts)
                     page.goto(start_url, wait_until="domcontentloaded", timeout=30000)
