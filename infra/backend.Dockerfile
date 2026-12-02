@@ -15,6 +15,7 @@ RUN python -m playwright install --with-deps chromium
 
 COPY backend /app/backend
 COPY engine /app/engine
+COPY infra/render-backend-start.sh /app/infra/render-backend-start.sh
 WORKDIR /app/backend
 
 RUN mkdir -p /app/backend/media /app/backend/staticfiles \
