@@ -10,7 +10,9 @@ python manage.py collectstatic --noinput
 # Optional one-time administrator bootstrap for Render Free, where Shell access
 # is unavailable. The account is created only when it does not already exist.
 if [ -n "${BROWSERPILOT_BOOTSTRAP_ADMIN_PASSWORD:-}" ]; then
-  python manage.py shell <<'PY'
+  python - <<'PY'
+import django
+django.setup()
 import os
 from django.contrib.auth import get_user_model
 
