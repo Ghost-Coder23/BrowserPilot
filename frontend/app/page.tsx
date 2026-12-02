@@ -18,7 +18,7 @@ const nav = [
     { name: "Test suites", icon: Boxes },
   ]},
   { label: "Operations", items: [
-    { name: "Executions", icon: Activity, count: "3" },
+    { name: "Executions", icon: Activity },
     { name: "Live sessions", icon: Radio },
     { name: "Schedules", icon: Clock3 },
     { name: "Reports", icon: FileCheck2 },
@@ -31,12 +31,7 @@ const nav = [
   ]},
 ];
 
-const runs = [
-  { name: "Odoo · Sales order lifecycle", project: "ERP Regression", time: "2 min ago", duration: "01:42", status: "Passed" },
-  { name: "Fountain · Parent portal login", project: "School Management", time: "8 min ago", duration: "00:38", status: "Running" },
-  { name: "RetailFlow · Stock adjustment", project: "Retail Operations", time: "21 min ago", duration: "02:16", status: "Failed" },
-  { name: "Odoo · Customer creation", project: "ERP Regression", time: "Yesterday", duration: "00:54", status: "Passed" },
-];
+
 
 
 type ProjectRecord = { id: string; name: string; description: string; url: string; environment: string; domains: string[]; tests: string; lastRun: string; health: string; status: string };
@@ -625,16 +620,16 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
     return () => { cancelled = true; };
   }, [active, workspaceId]);
   const pages: Record<string, {title:string;description:string;action:string;stats:string[][];headers:string[];rows:string[][]}> = {
-    "Test library":{title:"Test library",description:"Reusable, versioned test cases for your critical business workflows.",action:"Create a test",stats:[["248","Test cases"],["18","Drafts"],["96.8%","Pass rate"]],headers:["TEST","PROJECT","TYPE","UPDATED","STATUS"],rows:[["Sales order lifecycle","Odoo ERP","End-to-end","Today","Published"],["Parent portal login","Fountain School","Authentication","Yesterday","Published"],["Stock adjustment","RetailFlow","Regression","Nov 26","Draft"],["Customer creation","Odoo ERP","Functional","Nov 25","Published"]]},
-    "Test suites":{title:"Test suites",description:"Organise related tests into repeatable regression and release-validation suites.",action:"New suite",stats:[["16","Suites"],["7","Scheduled"],["42 min","Average duration"]],headers:["SUITE","PROJECT","TESTS","LAST EXECUTION","STATUS"],rows:[["ERP release regression","Odoo ERP","42 tests","Today, 08:30","Passed"],["School portal smoke","Fountain School","12 tests","Yesterday","Passed"],["Retail critical paths","RetailFlow","26 tests","Nov 26","Needs review"]]},
-    "Executions":{title:"Test executions",description:"Inspect runs, compare outcomes and investigate failures across your projects.",action:"Run tests",stats:[["1,284","Total runs"],["96.8%","Pass rate"],["3","In progress"]],headers:["EXECUTION","PROJECT","STARTED","DURATION","RESULT"],rows:[["ERP release regression","Odoo ERP","Today, 08:30","04:18","Passed"],["Parent portal login","Fountain School","Today, 08:22","Running","Running"],["Stock adjustment","RetailFlow","Today, 08:05","02:16","Failed"]]},
-    "Live sessions":{title:"Live browser sessions",description:"Observe active browser runs, current steps and captured evidence.",action:"View executions",stats:[["2","Active sessions"],["1","Queued"],["2","Healthy workers"]],headers:["SESSION","PROJECT","WORKER","CURRENT STEP","STATE"],rows:[["BP-SESSION-014","Odoo ERP","Remote Chromium","Submitting sales order","Running"],["BP-SESSION-013","Fountain School","Local agent","Verifying parent login","Running"]]},
-    "Schedules":{title:"Schedules",description:"Automate recurring checks and monitor important application workflows.",action:"Create schedule",stats:[["7","Active schedules"],["28","Runs this week"],["2","Upcoming"]],headers:["SCHEDULE","SUITE","FREQUENCY","NEXT RUN","STATE"],rows:[["Morning smoke checks","ERP smoke","Weekdays · 08:00","Tomorrow, 08:00","Active"],["Nightly regression","Full regression","Daily · 23:00","Today, 23:00","Active"]]},
-    "Reports":{title:"Quality reports",description:"Understand reliability trends, release readiness and recurring failure patterns.",action:"Generate report",stats:[["96.8%","Overall pass rate"],["14","Failures detected"],["5","Flaky tests"]],headers:["REPORT","SCOPE","PERIOD","GENERATED","FORMAT"],rows:[["Monthly quality summary","All projects","November 2026","Today","PDF"],["ERP release readiness","Odoo ERP","Release 2.4","Yesterday","PDF"]]},
-    "AI configuration":{title:"AI configuration",description:"Manage model providers, routing policies and credentials for this workspace.",action:"Add provider",stats:[["0","Connected providers"],["Smart","Routing strategy"],["Automatic","Fallback policy"]],headers:["PROVIDER","MODEL","SCOPE","CREDENTIAL","STATUS"],rows:[["No provider connected","—","Workspace","Not configured","Setup required"]]},
-    "Agents & workers":{title:"Agents & workers",description:"Manage remote browser capacity and customer-installed local agents.",action:"Register agent",stats:[["2","Registered workers"],["2","Healthy"],["1","Queued job"]],headers:["WORKER","TYPE","CAPABILITIES","LAST HEARTBEAT","STATE"],rows:[["browserpilot-cloud-01","Remote","Chromium · Linux","Just now","Healthy"],["bc-labs-workstation","Local agent","Chromium · Windows","1 min ago","Healthy"]]},
-    "Team & access":{title:"Team & access",description:"Invite collaborators and manage workspace roles and permissions.",action:"Invite member",stats:[["4","Members"],["2","Developers"],["1","Business user"]],headers:["MEMBER","EMAIL","ROLE","LAST ACTIVE","STATE"],rows:[["Workspace admin","admin@bclabs.example","Owner","Today","Active"],["QA Engineer","qa@bclabs.example","Developer","Yesterday","Active"]]},
-    "Settings":{title:"Workspace settings",description:"Configure execution limits, security, browser defaults and artifact retention.",action:"Edit settings",stats:[["7 days","Artifact retention"],["2","Max concurrency"],["Hybrid","AI billing"]],headers:["SETTING","CURRENT VALUE","DESCRIPTION"],rows:[["Execution concurrency","2 parallel sessions","Workspace limit"],["Default browser","Chromium","Browser used for new runs"],["Artifact retention","7 days","Evidence retention policy"]]}
+    "Test library":{title:"Test library",description:"Your saved, versioned test cases. Counts and records appear here when they exist.",action:"",stats:[["—","Test cases"],["—","Drafts"],["—","Pass rate"]],headers:["TEST","PROJECT","TYPE","UPDATED","STATUS"],rows:[]},
+    "Test suites":{title:"Test suites",description:"Your saved test suites will appear here after you create them.",action:"",stats:[["—","Suites"],["—","Scheduled"],["—","Average duration"]],headers:["SUITE","PROJECT","TESTS","LAST EXECUTION","STATUS"],rows:[]},
+    "Executions":{title:"Test executions",description:"Actual browser runs recorded by this workspace.",action:"",stats:[["—","Total runs"],["—","Pass rate"],["—","In progress"]],headers:["EXECUTION","PROJECT","STARTED","DURATION","RESULT"],rows:[]},
+    "Live sessions":{title:"Live browser sessions",description:"Live sessions will appear here only while real browser runs are active.",action:"",stats:[["—","Active sessions"],["—","Queued"],["—","Healthy workers"]],headers:["SESSION","PROJECT","WORKER","CURRENT STEP","STATE"],rows:[]},
+    "Schedules":{title:"Schedules",description:"No schedule data is connected yet.",action:"",stats:[["—","Active schedules"],["—","Runs this week"],["—","Upcoming"]],headers:["SCHEDULE","SUITE","FREQUENCY","NEXT RUN","STATE"],rows:[]},
+    "Reports":{title:"Quality reports",description:"Reports will appear after real test executions have generated reportable data.",action:"",stats:[["—","Overall pass rate"],["—","Failures detected"],["—","Flaky tests"]],headers:["REPORT","SCOPE","PERIOD","GENERATED","FORMAT"],rows:[]},
+    "AI configuration":{title:"AI configuration",description:"The backend currently reads the OpenRouter key from its server environment. Workspace-level provider management is not implemented yet.",action:"",stats:[["Server environment","Provider source"],["openrouter/free","Configured default model"],["Not yet available","Dashboard key management"]],headers:["SETTING","CURRENT STATUS"],rows:[["OpenRouter API key","Configured on backend environment; secret value is not displayed"],["Provider model","openrouter/free (backend default)"],["Dashboard management","Not implemented yet"]]},
+    "Agents & workers":{title:"Agents & workers",description:"Worker records and heartbeat monitoring are not yet exposed in this dashboard.",action:"",stats:[["—","Registered workers"],["—","Healthy workers"],["—","Queued jobs"]],headers:["WORKER","TYPE","CAPABILITIES","LAST HEARTBEAT","STATE"],rows:[]},
+    "Team & access":{title:"Team & access",description:"Only actual workspace membership records should be shown here. Member management UI is not implemented yet.",action:"",stats:[["—","Members"],["—","Developers"],["—","Business users"]],headers:["MEMBER","EMAIL","ROLE","LAST ACTIVE","STATE"],rows:[]},
+    "Settings":{title:"Workspace settings",description:"Workspace configuration values will appear here when they are backed by saved settings.",action:"",stats:[["—","Artifact retention"],["—","Max concurrency"],["—","AI billing"]],headers:["SETTING","CURRENT VALUE","DESCRIPTION"],rows:[]}
   };
   const projectRows = projects.map(p=>[p.name,p.environment,p.tests,p.lastRun,p.health]);
   const page = active==="Projects" ? {title:"Your projects",description:"Connect applications and group the workflows you need to validate.",action:"New project",stats:[[String(projects.length),"Total projects"],[String(new Set(projects.map(p=>p.environment)).size),"Environments"],[String(projects.filter(p=>p.status!=="active").length),"Need attention"]],headers:["PROJECT","ENVIRONMENT","TESTS","LAST RUN","HEALTH"],rows:projectRows} : pages[active] || pages["Test library"];
@@ -698,7 +693,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
     setEnvironments(current => [...current, data]); setNewEnvironmentName(""); setNewEnvironmentUrl("");
   };
   return <div className="animate-in">
-    <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end"><div><div className="mb-3 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300">WORKSPACE / {active.toUpperCase()}</div><h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">{selected&&active==="Projects"?selected.name:page.title}</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">{selected&&active==="Projects"?selected.description:page.description}</p></div><button onClick={()=>{setSelectedProject(null);setCreating(!creating);}} className="flex items-center justify-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white shadow-glow hover:brightness-110"><Plus size={14}/>{page.action}</button></div>
+    <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end"><div><div className="mb-3 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300">WORKSPACE / {active.toUpperCase()}</div><h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">{selected&&active==="Projects"?selected.name:page.title}</h1><p className="mt-2 max-w-2xl text-sm text-slate-500">{selected&&active==="Projects"?selected.description:page.description}</p></div>{active==="Projects" && <button onClick={()=>{setSelectedProject(null);setCreating(!creating);}} className="flex items-center justify-center gap-2 self-start rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white shadow-glow hover:brightness-110"><Plus size={14}/>New project</button>}</div>
     {creating&&active==="Projects"&&<form onSubmit={submitProject} className="panel mb-6 rounded-2xl border border-indigo-300/20 p-5 md:p-6"><div className="mb-5"><div className="text-sm font-semibold">{editing ? "Edit project" : "Create a project"}</div><p className="mt-1 text-[11px] text-slate-500">Register an application before adding tests or browser agents.</p></div><div className="grid gap-4 md:grid-cols-2">
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Project name *</span><input required maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Customer portal" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/></label>
       <label className="block"><span className="mb-2 block text-[11px] font-medium text-slate-300">Application URL *</span><input required type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://staging.example.com" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-xs text-slate-100 outline-none placeholder:text-slate-600 focus:border-indigo-400/50"/></label>
@@ -713,7 +708,7 @@ function WorkspaceScreen({ active, mode, workspaceId }: { active: string; mode: 
       <div className="mt-5 rounded-lg border border-amber-300/10 bg-amber-300/[0.04] p-3 text-[10px] leading-relaxed text-amber-200/70">Project settings are saved in the workspace API. Browser execution is not enabled yet.</div></div>}
     <div className="mb-6 grid gap-4 sm:grid-cols-3">{page.stats.map(([value,label])=><div key={label} className="panel rounded-2xl p-5"><div className="mb-4 text-[11px] text-slate-500">{label}</div><div className="text-2xl font-semibold tracking-tight">{value}</div><div className="mt-3 h-1 w-12 rounded-full bg-gradient-to-r from-indigo-400 to-teal-300"/></div>)}</div>
     <div className="panel overflow-hidden rounded-2xl"><div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] p-5 sm:flex-row sm:items-center"><div><div className="text-sm font-semibold">{active}</div><div className="mt-1 text-[11px] text-slate-500">{loadingProjects ? "Loading…" : `${rows.length} records · ${mode} mode`}</div></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filter records..." className="w-full rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-[11px] text-slate-200 outline-none placeholder:text-slate-600 sm:w-56"/></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left"><thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600">{page.headers.map(h=><th key={h} className="px-5 py-3">{h}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row[0]} onClick={()=>active==="Projects"&&setSelectedProject(row[0])} className={active==="Projects"?"cursor-pointer border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]":"border-b border-white/[0.045] last:border-0 hover:bg-white/[0.025]"}><td className="px-5 py-4 text-[11px] font-medium text-slate-200">{row[0]}{active==="Projects"&&<span className="ml-2 text-indigo-300">↗</span>}</td>{row.slice(1).map((cell,i)=><td key={i} className="px-5 py-4 text-[11px] text-slate-400">{cell}</td>)}</tr>)}</tbody></table>{rows.length===0&&<div className="p-10 text-center text-xs text-slate-500">No records match your filter.</div>}</div></div>
-    <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Live workspace data · Browser execution not enabled":"Prototype data · Backend integration in progress"}</span><span>BrowserPilot · v0.1.0</span></div>
+    <div className="mt-5 flex justify-between text-[10px] text-slate-600"><span>{active==="Projects"?"Live workspace data · Browser execution not enabled":"Live workspace records only · Unavailable data is not fabricated"}</span><span>BrowserPilot · v0.1.0</span></div>
   </div>;
 }
 
@@ -1013,86 +1008,25 @@ function Dashboard() {
           </header>
 
           <div className="mx-auto max-w-[1500px] px-5 py-8 md:px-8 md:py-10">
-{workspaceLoading ? <div className="panel rounded-2xl p-8 text-sm text-slate-400">Loading your workspace…</div> : !workspaceId ? <div className="mx-auto max-w-xl panel rounded-2xl p-7"><div className="mb-2 text-lg font-semibold">Create your first workspace</div><p className="mb-5 text-sm text-slate-500">A workspace keeps your projects, team members and test assets together.</p><form onSubmit={createWorkspace} className="space-y-3"><input required maxLength={120} value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} placeholder="e.g. BC Labs" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-sm outline-none focus:border-indigo-400/50"/>{workspaceError&&<p role="alert" className="text-xs text-rose-300">{workspaceError}</p>}<button className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950">Create workspace</button></form></div> : active === "Overview" ? (<> 
+{workspaceLoading ? <div className="panel rounded-2xl p-8 text-sm text-slate-400">Loading your workspace…</div> : !workspaceId ? <div className="mx-auto max-w-xl panel rounded-2xl p-7"><div className="mb-2 text-lg font-semibold">Create your first workspace</div><p className="mb-5 text-sm text-slate-500">A workspace keeps your projects, team members and test assets together.</p><form onSubmit={createWorkspace} className="space-y-3"><input required maxLength={120} value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} placeholder="e.g. BC Labs" className="w-full rounded-lg border border-white/10 bg-[#090f19] px-3 py-3 text-sm outline-none focus:border-indigo-400/50"/>{workspaceError&&<p role="alert" className="text-xs text-rose-300">{workspaceError}</p>}<button className="rounded-lg bg-indigo-400 px-4 py-2.5 text-xs font-semibold text-slate-950">Create workspace</button></form></div> : active === "Overview" ? (<>
             <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
               <div>
-                <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><span className="h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_10px_#6ee7c1]"/> Your quality command centre</div>
-                <h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">Good morning, Brandon.</h1>
-                <p className="mt-2 max-w-xl text-sm text-slate-500">Here&apos;s what&apos;s happening across your applications and test environments.</p>
+                <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em] text-indigo-300"><span className="h-1.5 w-1.5 rounded-full bg-teal-300"/> Workspace overview</div>
+                <h1 className="text-3xl font-semibold tracking-tight text-gradient md:text-[38px]">Welcome to BrowserPilot.</h1>
+                <p className="mt-2 max-w-xl text-sm text-slate-500">This overview will show real workspace activity as you create projects, tests and browser runs. No sample metrics are displayed.</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-4 py-2.5 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.07]"><Plus size={15}/> New project</button>
-                <button className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white shadow-glow transition hover:brightness-110"><Play size={13} fill="currentColor"/> Create a test</button>
-              </div>
+              <button onClick={()=>setActive("Projects")} className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 to-indigo-400 px-4 py-2.5 text-xs font-semibold text-white"><Plus size={15}/> Open projects</button>
             </div>
-
-            <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: "Total test cases", value: "248", change: "+12 this week", icon: FlaskConical, color: "text-indigo-300", bg: "bg-indigo-400/10", trend: "up" },
-                { label: "Pass rate", value: "96.8%", change: "+2.4% vs last week", icon: ShieldCheck, color: "text-emerald-300", bg: "bg-emerald-400/10", trend: "up" },
-                { label: "Active executions", value: "03", change: "2 remote · 1 local", icon: Activity, color: "text-sky-300", bg: "bg-sky-400/10", trend: "live" },
-                { label: "Connected projects", value: "12", change: "Across 4 environments", icon: GitBranch, color: "text-amber-300", bg: "bg-amber-400/10", trend: "steady" },
-              ].map((stat) => {
-                const Icon = stat.icon;
-                return <div key={stat.label} className="panel group rounded-2xl p-5 transition duration-300 hover:-translate-y-0.5 hover:border-white/20">
-                  <div className="mb-5 flex items-center justify-between"><div className={`flex h-9 w-9 items-center justify-center rounded-xl ${stat.bg} ${stat.color}`}><Icon size={17}/></div><MoreHorizontal size={17} className="text-slate-600"/></div>
-                  <div className="text-[11px] font-medium text-slate-500">{stat.label}</div>
-                  <div className="mt-1 flex items-end justify-between"><div className="text-[29px] font-semibold tracking-tight">{stat.value}</div><span className="mb-1 text-[10px] text-slate-500">{stat.change}</span></div>
-                </div>;
-              })}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[["—","Test cases"],["—","Pass rate"],["—","Active executions"],["—","Connected projects"]].map(([value,label])=><div key={label} className="panel rounded-2xl p-5"><div className="text-[11px] text-slate-500">{label}</div><div className="mt-2 text-3xl font-semibold">{value}</div><div className="mt-2 text-[10px] text-slate-600">No verified aggregate data available yet</div></div>)}
             </div>
-
-            <div className="mb-7 grid gap-4 xl:grid-cols-[1.55fr_1fr]">
-              <div className="panel subtle-grid overflow-hidden rounded-2xl p-5 md:p-6">
-                <div className="mb-6 flex items-start justify-between">
-                  <div><div className="text-sm font-semibold">Execution activity</div><div className="mt-1 text-[11px] text-slate-500">Test runs over the last 7 days</div></div>
-                  <button className="rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 py-1.5 text-[10px] text-slate-400">Last 7 days <ChevronDown size={12} className="ml-1 inline"/></button>
-                </div>
-                <div className="flex h-[178px] items-end gap-3 border-b border-white/[0.07] px-1 pb-3">
-                  {[
-                    [42,18,12],[58,22,10],[48,30,14],[72,16,8],[62,24,12],[84,12,5],[70,20,9]
-                  ].map((day, i) => <div key={i} className="flex h-full flex-1 items-end justify-center gap-[3px]">
-                    <div className="w-full max-w-[19px] rounded-t-sm bg-indigo-400/80 transition hover:bg-indigo-300" style={{height: day[0] + "%"}}/>
-                    <div className="w-full max-w-[19px] rounded-t-sm bg-emerald-300/70" style={{height: day[1] + "%"}}/>
-                    <div className="w-full max-w-[19px] rounded-t-sm bg-rose-400/65" style={{height: day[2] + "%"}}/>
-                  </div>)}
-                </div>
-                <div className="mt-3 flex justify-between px-1 text-[9px] text-slate-600"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-                <div className="mt-5 flex flex-wrap gap-5 text-[10px] text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-indigo-400"/> Passed</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-emerald-300"/> Running</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-sm bg-rose-400"/> Failed</span></div>
-              </div>
-
-              <div className="panel relative overflow-hidden rounded-2xl p-5 md:p-6">
-                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-indigo-500/10 blur-3xl"/>
-                <div className="relative mb-5 flex items-center justify-between"><div><div className="text-sm font-semibold">AI test assistant</div><div className="mt-1 text-[11px] text-slate-500">Your intelligent testing partner</div></div><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-400/10 text-indigo-300"><Sparkles size={17}/></div></div>
-                <div className="relative rounded-xl border border-indigo-300/10 bg-indigo-400/[0.055] p-4">
-                  <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold text-indigo-200"><Bot size={14}/> Ready when you are</div>
-                  <p className="text-xs leading-relaxed text-slate-400">Describe a workflow in plain English and let BrowserPilot turn it into an executable test.</p>
-                  <div className="mt-4 rounded-lg border border-white/[0.08] bg-[#0a101b]/80 p-3 text-[11px] text-slate-500">e.g. Test the complete sales order process...</div>
-                  <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-400/15 py-2.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-400/25"><Sparkles size={13}/> Generate test with AI</button>
-                </div>
-                <div className="relative mt-4 flex items-center justify-between text-[10px]"><span className="flex items-center gap-1.5 text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> AI provider not configured</span><button className="font-semibold text-indigo-300 hover:text-indigo-200">Configure →</button></div>
-              </div>
+            <div className="mt-6 grid gap-4 xl:grid-cols-2">
+              <div className="panel rounded-2xl p-6"><h2 className="text-sm font-semibold">Execution activity</h2><p className="mt-2 text-xs text-slate-500">No execution history is available to chart yet. This area will populate from actual recorded runs.</p></div>
+              <div className="panel rounded-2xl p-6"><h2 className="text-sm font-semibold">AI provider</h2><p className="mt-2 text-xs text-slate-500">OpenRouter is configured on the backend environment. Dashboard-based key management is not implemented yet.</p><button onClick={()=>setActive("AI configuration")} className="mt-4 text-xs font-semibold text-indigo-300">View AI configuration →</button></div>
             </div>
-
-            <div className="panel overflow-hidden rounded-2xl">
-              <div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] px-5 py-5 sm:flex-row sm:items-center md:px-6">
-                <div><div className="text-sm font-semibold">Recent executions</div><div className="mt-1 text-[11px] text-slate-500">A live view of your latest test activity</div></div>
-                <button className="text-left text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 sm:text-right">View all executions →</button>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left">
-                  <thead><tr className="border-b border-white/[0.05] text-[9px] font-semibold uppercase tracking-[.15em] text-slate-600"><th className="px-6 py-3">Test / workflow</th><th className="px-4 py-3">Project</th><th className="px-4 py-3">Started</th><th className="px-4 py-3">Duration</th><th className="px-6 py-3 text-right">Status</th></tr></thead>
-                  <tbody>{runs.map((run) => <tr key={run.name} className="border-b border-white/[0.045] last:border-0 transition hover:bg-white/[0.02]">
-                    <td className="px-6 py-4"><div className="text-xs font-medium text-slate-200">{run.name}</div><div className="mt-1 text-[10px] text-slate-600">Run ID · BP-2026-00{runs.indexOf(run)+1}</div></td>
-                    <td className="px-4 py-4 text-[11px] text-slate-400">{run.project}</td><td className="px-4 py-4 text-[11px] text-slate-500">{run.time}</td><td className="px-4 py-4 font-mono text-[10px] text-slate-500">{run.duration}</td>
-                    <td className="px-6 py-4 text-right"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium ${run.status === "Passed" ? "bg-emerald-400/10 text-emerald-300" : run.status === "Running" ? "bg-sky-400/10 text-sky-300" : "bg-rose-400/10 text-rose-300"}`}>{run.status === "Passed" ? <CheckCircle2 size={11}/> : run.status === "Running" ? <Activity size={11}/> : <XCircle size={11}/>} {run.status}</span></td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            </div>
-
-            <footer className="mt-7 flex flex-col justify-between gap-2 text-[10px] text-slate-600 sm:flex-row"><span>BrowserPilot · Intelligent browser testing</span><span className="flex items-center gap-3"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-amber-300"/> Demo interface · Backend not connected</span><span>v0.1.0</span></span></footer>
-</>) : active === "Executions" ? <ExecutionHistoryScreen workspaceId={workspaceId} /> : active === "Test suites" ? <TestSuitesScreen workspaceId={workspaceId} /> : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
+            <div className="panel mt-6 rounded-2xl p-6"><h2 className="text-sm font-semibold">Recent executions</h2><p className="mt-2 text-xs text-slate-500">No real executions have been recorded in this workspace yet.</p></div>
+            <footer className="mt-7 flex justify-between text-[10px] text-slate-600"><span>BrowserPilot · Workspace data</span><span>v0.1.0</span></footer>
+          </>) : active === "Executions" ? <ExecutionHistoryScreen workspaceId={workspaceId} /> : active === "Test suites" ? <TestSuitesScreen workspaceId={workspaceId} /> : active === "Test library" ? <TestLibraryScreen workspaceId={workspaceId} /> : active === "AI assistant" ? <AIPlannerScreen workspaceId={workspaceId} /> : <WorkspaceScreen active={active} mode={mode} workspaceId={workspaceId} />}
 
           </div>
         </section>
