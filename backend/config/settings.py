@@ -14,14 +14,19 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
 if not DEBUG:
-    if SECRET_KEY == "unsafe-development-key-change-me" or SECRET_KEY.startswith("replace-with-") or len(SECRET_KEY) < 50:
-        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique random value of at least 50 characters outside development.")
+    # Render's generateValue creates a base64-encoded 256-bit secret (44 chars).
+    # That provides 256 bits of entropy even though it is shorter than 50 chars.
+    if SECRET_KEY == "unsafe-development-key-change-me" or SECRET_KEY.startswith("replace-with-") or len(SECRET_KEY) < 40:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY to a unique high-entropy value outside development.")
     vault_key = os.getenv("BROWSERPILOT_VAULT_KEY", "").strip()
     try:
         Fernet(vault_key.encode("ascii"))
     except (ValueError, UnicodeEncodeError):
         raise ImproperlyConfigured("Set BROWSERPILOT_VAULT_KEY to a valid Fernet key before starting BrowserPilot outside development.")
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+render_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
