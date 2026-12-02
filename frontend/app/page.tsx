@@ -969,7 +969,7 @@ function Dashboard() {
                     return <button key={item.name} onClick={() => setActive(item.name)} className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] transition ${selected ? "bg-indigo-400/10 font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-300/10" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"}`}>
                       <Icon size={16} className={selected ? "text-indigo-300" : "text-slate-500 group-hover:text-slate-300"}/>
                       <span className="flex-1">{item.name}</span>
-                      {"count" in item && <span className="rounded-md bg-indigo-400/15 px-1.5 py-0.5 text-[10px] text-indigo-200">{item.count}</span>}
+                      {"count" in item && typeof item.count === "string" && <span className="rounded-md bg-indigo-400/15 px-1.5 py-0.5 text-[10px] text-indigo-200">{item.count}</span>}
                     </button>;
                   })}
                 </div>
