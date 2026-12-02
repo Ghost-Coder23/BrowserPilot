@@ -5,7 +5,7 @@ COPY frontend/package.json ./
 RUN npm install
 COPY frontend/ ./
 RUN mkdir -p public
-ARG DJANGO_API_URL=http://api:8000
+ARG DJANGO_API_URL=https://browserpilot-api-q0gh.onrender.com
 ENV DJANGO_API_URL=$DJANGO_API_URL
 RUN npm run build
 
