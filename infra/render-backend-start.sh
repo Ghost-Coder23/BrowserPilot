@@ -7,15 +7,15 @@ cd /app/backend
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
-# Keep one worker in the same service as the API so both processes use
-# the same mounted evidence directory. The Blueprint runs one instance.
+# Keep one sequential worker beside the API. Render Free has only 512 MB RAM,
+# so use one Gunicorn worker and one thread to reduce baseline memory usage.
 python manage.py run_browser_worker --poll-interval 3 &
 worker_pid=$!
 
 gunicorn config.wsgi:application \
   --bind "0.0.0.0:${PORT:-10000}" \
-  --workers 2 \
-  --threads 2 \
+  --workers 1 \
+  --threads 1 \
   --timeout 120 &
 web_pid=$!
 
