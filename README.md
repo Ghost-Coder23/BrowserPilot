@@ -140,6 +140,7 @@ Do not use production credentials or allow unattended sensitive production actio
 - [Live browser execution and security](docs/live-browser-execution.md)
 - [Browser worker guide](engine/README.md)
 - [Single-VPS deployment guide](docs/deployment.md)
+- [Render deployment guide](docs/render.md)
 - [Backend development](backend/README.md)
 - [Frontend development](frontend/README.md)
 - [Africa hybrid launch and monetization plan](docs/commercial-launch-plan.md)
