@@ -25,7 +25,7 @@ services:
       - key: DJANGO_DEBUG
         value: "false"
       - key: DJANGO_ALLOWED_HOSTS
-        value: "localhost,127.0.0.1,browserpilot-api,browserpilot-api.onrender.com"
+        value: "localhost,127.0.0.1,browserpilot-api,browserpilot-api-q0gh.onrender.com"
       - key: BROWSERPILOT_VAULT_KEY
         generateValue: true
       - key: BROWSERPILOT_MEDIA_ROOT
@@ -46,7 +46,7 @@ services:
     healthCheckPath: /
     envVars:
       - key: DJANGO_API_URL
-        value: https://browserpilot-api.onrender.com
+        value: https://browserpilot-api-q0gh.onrender.com
 
 databases:
   - name: browserpilot-db
