@@ -27,9 +27,15 @@ The Blueprint generates the Django secret and vault encryption key. Keep the vau
 - Free web services do not provide dashboard shell/SSH access, so create the first admin user using a temporary one-off mechanism or add a secure setup command before deployment. Do not assume you can use the paid-service Shell instructions on a Free instance.
 - Render free resources are intended for testing and hobby projects, not production.
 
-## First-run setup
+## First-run administrator
 
-After the API and frontend are healthy, create the first Django superuser through a secure one-time management command or deployment-time setup process. The free service has no Dashboard Shell access. Do not expose an unauthenticated public registration or setup endpoint.
+Render Free does not provide Dashboard Shell access. For this reason, the backend start script supports a one-time administrator bootstrap using these API-service environment variables:
+
+- `BROWSERPILOT_BOOTSTRAP_ADMIN_USERNAME` (defaults to `admin`)
+- `BROWSERPILOT_BOOTSTRAP_ADMIN_EMAIL` (optional)
+- `BROWSERPILOT_BOOTSTRAP_ADMIN_PASSWORD` (required to create the account)
+
+Set them in the Render Dashboard or through the Render API, then redeploy the API. The script creates the administrator only if that username does not already exist; it never resets an existing account's password. After the first successful bootstrap, clear all three variables from the service environment. Do not expose an unauthenticated public registration or setup endpoint.
 
 Set `OPENROUTER_API_KEY` on the API service if AI planning is needed. Keep it private.
 
