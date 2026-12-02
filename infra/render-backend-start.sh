@@ -11,9 +11,10 @@ python manage.py collectstatic --noinput
 # is unavailable. The account is created only when it does not already exist.
 if [ -n "${BROWSERPILOT_BOOTSTRAP_ADMIN_PASSWORD:-}" ]; then
   python - <<'PY'
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 import django
 django.setup()
-import os
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
