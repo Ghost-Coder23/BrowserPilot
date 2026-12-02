@@ -23,5 +23,5 @@ RUN mkdir -p /app/backend/media /app/backend/staticfiles \
     && chown -R browserpilot:browserpilot /app /ms-playwright
 USER browserpilot
 
-EXPOSE 8000
+EXPOSE 10000
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "2", "--timeout", "120"]
