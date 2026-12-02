@@ -1,55 +1,42 @@
-# Deploy BrowserPilot to Render
+# Deploy BrowserPilot to Render (Free trial)
 
-This Blueprint deploys the Next.js frontend, Django API, PostgreSQL, and a single Playwright worker.
+This Blueprint deploys the Next.js frontend, Django API, PostgreSQL, and a single Playwright worker using Render's free resources.
 
-## Why the API and worker share one service
+## Free-tier topology
 
-BrowserPilot currently writes screenshots and recordings to local media storage. Render persistent disks are attached to one service instance and cannot be mounted by a separate API and worker service. The Render start script therefore runs the API and one sequential worker in the same backend service, sharing the same mounted media directory.
-
-This is an initial single-instance pilot topology, not a horizontally scalable production setup.
+The API and one sequential Playwright worker share one web service. This keeps the initial setup simple and avoids a separate paid worker. The frontend calls the API through its public HTTPS URL because Render Free web services can send private-network requests but cannot receive them.
 
 ## Deploy
 
 1. Sign in to [Render](https://dashboard.render.com/).
-2. Open [New Blueprint](https://dashboard.render.com/blueprints).
-3. Connect the GitHub account that owns `Ghost-Coder23/BrowserPilot`, if it is not connected already.
-4. Select the `BrowserPilot` repository and the `main` branch.
-5. Render detects the root `render.yaml`. Review the three resources and their plans before applying.
-6. Apply the Blueprint and wait for the database, API and frontend deploys to finish.
-7. Open the `browserpilot-frontend` service URL. The first frontend request may take longer if its free instance has spun down.
+2. Create a Blueprint from the `Ghost-Coder23/BrowserPilot` GitHub repository and select `main`.
+3. Render reads the root `render.yaml`. Confirm that both web services and PostgreSQL show the **Free** plan.
+4. Apply the Blueprint.
+5. Wait for the API, database, and frontend deploys to finish.
+6. Open the `browserpilot-frontend` service URL.
 
-Render generates the Django secret and Fernet vault key during Blueprint creation. Keep the vault key safe: losing it makes saved encrypted credentials unrecoverable. Do not commit either value or paste them into chat.
+The Blueprint generates the Django secret and vault encryption key. Keep the vault key safe: losing it makes saved encrypted credentials unrecoverable. Do not commit either generated value or paste them into chat.
 
-## Cost and plan notes
+## Free-tier limitations (important)
 
-The Blueprint intentionally uses:
-- Frontend: Free web service (512 MB; sleeps after 15 minutes without inbound traffic).
-- API + Playwright worker: `1c-2g` paid service, needed for a browser workload and a persistent media disk.
-- Evidence disk: 2 GB persistent disk attached to the API/worker service.
-- PostgreSQL: `0.1c-256mb` paid database so the database does not expire after 30 days.
+- Free web services have 512 MB RAM, can be restarted by Render, and spin down after 15 minutes without inbound traffic. Waking up can take about a minute.
+- Free web services have ephemeral filesystems. Screenshots, videos, recordings and other local evidence can disappear after a restart, spin-down or redeploy. Do not treat them as durable artifacts.
+- The free PostgreSQL database expires 30 days after creation. Export data before expiry and recreate/migrate the database if you continue using the trial.
+- Free web services cannot receive private-network traffic. The frontend therefore uses the API's public HTTPS URL. This requires the API service to retain the expected Render subdomain `browserpilot-api.onrender.com`; if Render assigns a different URL, update `DJANGO_API_URL` on the frontend to match.
+- Chromium/Playwright is memory-intensive. The 512 MB API service may be terminated during browser launches or heavier tests. A successful deployment does not guarantee browser execution will work reliably on Free.
+- Free web services do not provide dashboard shell/SSH access, so create the first admin user using a temporary one-off mechanism or add a secure setup command before deployment. Do not assume you can use the paid-service Shell instructions on a Free instance.
+- Render free resources are intended for testing and hobby projects, not production.
 
-Render's published prices at the time this configuration was prepared are approximately $25/month for the API service, $0.50/month for a 2 GB disk, and $6/month for PostgreSQL. The frontend is on the free plan. Confirm current prices in Render before applying; billing is controlled by Render and this repository cannot create or authorize your Render account's resources.
+## First-run setup
 
-## Finish first-run setup
+After the API and frontend are healthy, create the first Django superuser through a secure one-time management command or deployment-time setup process. The free service has no Dashboard Shell access. Do not expose an unauthenticated public registration or setup endpoint.
 
-After both services are healthy:
+Set `OPENROUTER_API_KEY` on the API service if AI planning is needed. Keep it private.
 
-1. Open the Render dashboard and select the `browserpilot-api` service.
-2. Open its Shell and run:
+Use synthetic data and staging credentials only. Do not connect production ERP systems or store production credentials during this trial.
 
-   ```bash
-   python manage.py createsuperuser
-   ```
-
-3. Set an `OPENROUTER_API_KEY` environment variable on `browserpilot-api` if you want AI planning enabled. Redeploy the service after saving it.
-4. Open the frontend URL and sign in with the superuser credentials.
-5. Create a workspace, project and a development/staging environment. Add only a test application whose hostname you control.
-
-## Important limitations
+## Security and scale notes
 
 - This is a first deployment configuration, not proof that the application has passed a live Render deployment or end-to-end acceptance test.
-- The free frontend can sleep and take about a minute to wake.
-- There is one worker and one backend instance. Do not scale the backend horizontally while it has a local persistent disk.
 - BrowserPilot's application-level URL and DNS checks are not a complete network sandbox. Host-level egress controls are still required before accepting untrusted users or arbitrary target URLs.
-- Use synthetic data and staging credentials only. Do not connect production ERP systems or store production credentials during this pilot.
-- Back up PostgreSQL, the media disk and the Fernet key separately. The Fernet key is required to decrypt saved credentials.
+- The single API/worker service is not horizontally scalable in this configuration.
